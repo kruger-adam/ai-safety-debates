@@ -1,0 +1,70 @@
+# AI safety debates
+
+Where I stand on AI safety’s open debates, and where you do. My current leaning on 13 debates from a conference, where on each one at least one person I talked with leaned differently than me. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to.
+
+**Live:** _link to come once it’s deployed on Vercel_
+
+## How it works
+
+- Anyone can read everything without an account.
+- To add a position or reply, people sign in with Google, then choose a display name. Pseudonyms are fine, and email addresses are never shown.
+- Each question shows my view, how everyone else splits across the five options, each person’s reasoning and what would change their mind, replies under each position, and a list of “possible roots of disagreement” collected from replies people flag.
+- Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).
+- A “not sure yet” tick box covers “I’d need to think more, but I’m open to arguments and to changing my mind.” Others can then suggest what might change that person’s mind.
+- People can change or remove their own positions and replies at any time. The page owner can also remove any reply.
+- New positions and replies appear live for everyone viewing the page.
+
+## Stack
+
+- **Page:** static HTML and JavaScript (`src/`), no framework
+- **Database and sign-in:** Firebase (Firestore and Google sign-in), on the free Spark plan
+- **Hosting:** Vercel, deployed automatically from `main`
+
+Each question is one Firestore document, so a visit costs about 15 reads however many people take part. The free plan allows 50,000 reads a day.
+
+## Security
+
+- `firestore.rules` decides who can do what. Anyone can read. People can only change their own name, positions and replies. Nobody can set the page owner from the site; it is set by hand in the Firebase console. Dates come from the server clock, and there are limits on text length and on replies (50 per person per question).
+- The page holds only Firebase’s web app settings, which every Firebase site sends to the browser. They aren’t secret: the rules are what protect the data. The build stops if it’s given a service account or private key.
+- Sign-in is Google’s. The site never sees passwords.
+- The Firebase browser code is served from this site, not Google’s CDN. `vercel.json` sets a strict Content-Security-Policy: only the site’s own scripts and Google’s sign-in helper can run.
+
+## Setup
+
+Use a personal Google account for all of this.
+
+1. **Firebase project.** At [console.firebase.google.com](https://console.firebase.google.com), create a project. Google Analytics isn’t needed.
+2. **Google sign-in.** Under **Build → Authentication**, click **Get started**, then under **Sign-in method** enable **Google**.
+3. **Database.** Under **Build → Firestore Database**, create a database in **production mode** (pick a location near most visitors). Open its **Rules** tab, replace everything with the contents of `firestore.rules`, and click **Publish**.
+4. **Web app settings.** In **Project settings → General → Your apps**, add a **Web** app (no Firebase Hosting needed). Copy `apiKey`, `authDomain`, `projectId` and `appId` from the config it shows.
+5. **Vercel.** Import this repository. Before deploying, add these **Environment Variables**:
+   - `FIREBASE_API_KEY`: starts with `AIza`
+   - `FIREBASE_AUTH_DOMAIN`: like `your-project.firebaseapp.com`
+   - `FIREBASE_PROJECT_ID`: like `your-project`
+   - `FIREBASE_APP_ID`: like `1:123456789012:web:abc123`
+6. **Allow the site’s address.** In Firebase, under **Authentication → Settings → Authorized domains**, add the Vercel address (like `your-site.vercel.app`, without `https://`), plus any custom domain.
+7. **Page owner.** Sign in on the live site and choose a name. Then, in Firebase:
+   - Copy your **User UID** from **Authentication → Users**.
+   - In **Firestore Database → Data**, start a collection called `meta` with a document called `site`, holding one field: `owner` (string) set to that UID.
+
+   Reload the page. It now shows your positions as “My view”, lets you remove any reply, and offers to import answers from the earlier version.
+
+If you change `firestore.rules` later, paste it into the Rules tab again and publish.
+
+## Local development
+
+Create `.env.local` with the four `FIREBASE_` settings (it’s ignored by git), then:
+
+```bash
+npm install
+npm run dev
+# → http://localhost:3000
+```
+
+Signing in locally needs `localhost` in Firebase’s authorized domains (it’s there by default).
+
+To work without touching the real project, use the [Firebase emulators](https://firebase.google.com/docs/emulator-suite) (they need Java): run `npx firebase-tools emulators:start --project demo-test` in one terminal and `FIREBASE_EMULATORS=1 npm run dev` in another. The page then reads and writes only the local emulators, using the rules in `firestore.rules`.
+
+## Changing the questions
+
+The questions are the `Q` list near the top of `src/app.js`. Don’t change an existing question’s `id`: answers are stored against it, so they would disappear from the page. A new question’s `id` must use only lowercase letters, numbers and hyphens (the rules check this).

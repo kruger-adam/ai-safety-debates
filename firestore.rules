@@ -1,0 +1,102 @@
+rules_version = '2';
+
+// Access rules for the AI safety debates site. Paste into Firebase console → Firestore Database → Rules.
+//
+// Layout (one document per question keeps reads low: a page load costs about 15 reads, however many people join):
+//   q/{questionId}  a: { <uid>: {s, w, c, u, t, f} }        each person's position
+//                   r: { <uid>: { <replyId>: {to, x, k, t} } }  replies, filed under their author
+//                   last: id of the reply just added (lets these rules check it)
+//                   mod:  author whose reply the page owner is removing
+//   meta/names      { <uid>: display name }
+//   meta/site       { owner: <uid> }   set by hand in the Firebase console
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isOwner() {
+      return signedIn() && get(/databases/$(database)/documents/meta/site).data.owner == me();
+    }
+    function before() { return resource == null ? {} : resource.data; }
+    function after() { return request.resource.data; }
+    function oldMap(f) { return before().get(f, {}); }
+    function newMap(f) { return after().get(f, {}); }
+
+    // A position: stance 0-4, reason, what would change their mind, the "not sure yet" tick,
+    // when it was last saved (t) and first posted (f), both from the server clock.
+    function validAnswer(v, prev) {
+      return v is map
+        && v.keys().hasOnly(['s', 'w', 'c', 'u', 't', 'f']) && v.keys().hasAll(['s', 'w', 'c', 'u', 't', 'f'])
+        && v.s is int && v.s >= 0 && v.s <= 4
+        && v.w is string && v.w.size() <= 1500
+        && v.c is string && v.c.size() <= 1000
+        && v.u is bool
+        && v.t == request.time
+        && (prev == null ? v.f == request.time : v.f == prev.f);
+    }
+    // Only your own position can change.
+    function answersOk() {
+      let d = newMap('a').diff(oldMap('a'));
+      return d.affectedKeys().size() == 0
+        || (d.affectedKeys().hasOnly([me()])
+            && (!(me() in newMap('a')) || validAnswer(newMap('a')[me()], oldMap('a').get(me(), null))));
+    }
+
+    function validReply(v) {
+      return v is map
+        && v.keys().hasOnly(['to', 'x', 'k', 't']) && v.keys().hasAll(['to', 'x', 'k', 't'])
+        && (v.to == null || (v.to is string && v.to.size() <= 128))
+        && v.x is string && v.x.size() >= 1 && v.x.size() <= 2000
+        && v.k is bool
+        && v.t == request.time;
+    }
+    // You can add one reply at a time (named in `last`) or remove your own; replies can't be edited.
+    // The page owner can remove other people's replies (naming the author in `mod`).
+    function repliesOk() {
+      let top = newMap('r').diff(oldMap('r'));
+      let mineNew = newMap('r').get(me(), {});
+      let mine = mineNew.diff(oldMap('r').get(me(), {}));
+      let target = after().get('mod', '');
+      let theirs = newMap('r').get(target, {}).diff(oldMap('r').get(target, {}));
+      return top.affectedKeys().size() == 0
+        || (top.affectedKeys().hasOnly([me()])
+            && mine.changedKeys().size() == 0
+            && (mine.addedKeys().size() == 0
+                || (mine.addedKeys().hasOnly([after().get('last', '')])
+                    && mineNew.size() <= 50
+                    && validReply(mineNew[after().last]))))
+        || (target != '' && top.affectedKeys().hasOnly([target])
+            && theirs.addedKeys().size() == 0 && theirs.changedKeys().size() == 0
+            && isOwner());
+    }
+
+    function validQuestionDoc(qid) {
+      return qid.matches('[a-z0-9-]{1,40}')
+        && after().keys().hasOnly(['a', 'r', 'last', 'mod'])
+        && newMap('a') is map && newMap('r') is map
+        && (!('last' in after()) || (after().last is string && after().last.size() <= 40))
+        && (!('mod' in after()) || (after().mod is string && after().mod.size() <= 128));
+    }
+
+    match /q/{qid} {
+      allow read: if true;
+      allow create, update: if signedIn() && validQuestionDoc(qid) && answersOk() && repliesOk();
+    }
+
+    // Everything under meta/ is public to read (the page lists it in one go).
+    match /meta/{doc} {
+      allow read: if true;
+    }
+
+    // Display names: you can set or remove only your own.
+    match /meta/names {
+      allow create, update: if signedIn()
+        && after().diff(before()).affectedKeys().hasOnly([me()])
+        && (!(me() in after()) || (after()[me()] is string && after()[me()].size() >= 1 && after()[me()].size() <= 60))
+        && after().size() <= 20000;
+    }
+
+    // meta/site holds who the page owner is. Set it in the Firebase console: no rule lets the site
+    // write it, and nothing else can be written under meta/.
+  }
+}

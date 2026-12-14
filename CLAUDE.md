@@ -1,0 +1,33 @@
+# ai-safety-debates
+
+A static page (`src/`) built into `dist/` by `build.mjs` and deployed on Vercel. Data and sign-in use Firebase (Firestore and Google sign-in).
+
+## Layout
+
+- `src/index.html`: markup and styles
+- `src/app.js`: page logic, including the list of questions (`Q`)
+- `firestore.rules`: who can read and write what. A change here must also be pasted into the Firebase console (Firestore Database → Rules) and published.
+- `build.mjs`: writes `dist/`, including `config.js` (from env vars) and the Firebase browser files in `dist/vendor/`, with their imports pointed at our own copy instead of Google’s CDN
+- `dev-server.mjs`: local server with the same security headers as production
+- `firebase.json`: emulator settings for local testing
+
+## Data
+
+- `q/{questionId}`: `a.<uid>` is a person’s position `{s, w, c, u, t, f}`; `r.<uid>.<replyId>` is a reply `{to, x, k, t}`; `last` names the reply just added; `mod` names the author whose reply the owner is removing.
+- `meta/names`: `<uid>: display name`. `meta/site`: `{owner: uid}`, set only in the Firebase console.
+
+## Rules
+
+- Never commit keys. The `FIREBASE_` settings live in Vercel’s env vars and in `.env.local`. Never put a service account or private key anywhere in this repo or the page.
+- Access control belongs in `firestore.rules`, not only in `app.js`. Test rule changes against the emulators before publishing them.
+- Escape all user text with `esc()` before it goes into HTML.
+- Don’t rename an existing question `id`: answers are stored against it.
+- No inline `<script>` and no third-party scripts beyond Google’s sign-in helper: the Content-Security-Policy in `vercel.json` blocks them.
+
+## Before every commit
+
+Check whether README.md needs updating. Update it if any of the following changed:
+- Features or what visitors can do
+- The questions
+- Setup steps, env vars, the data layout or `firestore.rules`
+- Stack or deployment
