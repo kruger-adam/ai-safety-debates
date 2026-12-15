@@ -181,7 +181,7 @@ function acctHTML(){
   const n=myName();
   if(!n||S.editName){
     const v=S.ad['nm-in']!=null?S.ad['nm-in']:(n||(S.authUser&&S.authUser.displayName)||'');
-    return `<label class="fl" for="nm-in">How should your name appear? A pseudonym is fine.</label><div class="arow"><input type="text" id="nm-in" maxlength="60" value="${esc(v)}" autocomplete="nickname"><button class="btn" type="button" id="nm-save"${S.busy?' disabled':''}>Save name</button>${n?'<button class="btn alt" type="button" id="nm-cancel">Cancel</button>':''}<button class="linkbtn" type="button" id="signout">Sign out</button></div>${msg}`;
+    return `<label class="fl" for="nm-in">How should your name appear?</label><div class="arow"><input type="text" id="nm-in" maxlength="60" value="${esc(v)}" autocomplete="nickname"><button class="btn" type="button" id="nm-save"${S.busy?' disabled':''}>Save name</button>${n?'<button class="btn alt" type="button" id="nm-cancel">Cancel</button>':''}<button class="linkbtn" type="button" id="signout">Sign out</button></div>${msg}`;
   }
   return `<div class="arow"><span>Signed in as <b>${esc(n)}</b></span><button class="linkbtn" type="button" id="nm-edit">Change name</button><button class="linkbtn" type="button" id="signout">Sign out</button></div>${msg}${importHTML()}`;
 }

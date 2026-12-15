@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI safety debates</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%2300a86b%22/%3E%3Crect x=%224%22 y=%224%22 width=%228%22 height=%228%22 fill=%22%23ffd6e0%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%2300a86b%22/%3E%3Crect x=%224%22 y=%224%22 width=%228%22 height=%228%22 fill=%22%23ffffff%22/%3E%3C/svg%3E">
 <meta name="description" content="Open questions people in AI safety disagree on: my current view on each, where everyone else stands, and a place to work out why.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0a0a0a,#e8f3ed);--mut:light-dark(#4a4a4a,#a9bfb4);--pk:light-dark(#ffd6e0,#2b1820);--pk2:light-dark(#f2a3b6,#6a3a4c);--em:light-dark(#00a86b,#1fbf80);--emk:#04140d;--emt:light-dark(#00704a,#46dca0);--ln:light-dark(#0a0a0a,#4a6b5a);--soft:light-dark(#f6f6f4,#08231a)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0a0a0a,#e8f3ed);--mut:light-dark(#4a4a4a,#a9bfb4);--pk:light-dark(#f1f1ee,#0b261c);--pk2:light-dark(#c8c8c2,#2f4d3f);--em:light-dark(#00a86b,#1fbf80);--emk:#04140d;--emt:light-dark(#00704a,#46dca0);--ln:light-dark(#0a0a0a,#4a6b5a);--soft:light-dark(#f6f6f4,#08231a)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-padding-top:16px}
@@ -18,14 +18,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Schibsted Gr
 a{color:var(--emt);font-weight:700;text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--em);outline-offset:2px}
 .mut{color:var(--mut)}
-.top{padding:clamp(28px,5vw,64px) max(5vw,16px) clamp(22px,3vw,36px)}
+.top{padding:clamp(18px,3vw,36px) max(5vw,16px) clamp(16px,2vw,26px)}
 .top>div,.foot>p{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05;font-weight:800;margin:0 0 14px;max-width:21ch;letter-spacing:-.015em}
-.lede{font-size:17px;max-width:62ch;margin:0}
-.lede+.lede{margin-top:10px}
-p.dis{margin:14px 0 0}
-#status{margin:14px 0 0;font-size:14px;color:var(--mut);min-height:1.55em}
-.acct{margin-top:16px;max-width:62ch}
+h1{font-size:clamp(28px,3vw,38px);line-height:1.08;font-weight:800;margin:0 0 12px;max-width:32ch;letter-spacing:-.015em}
+.lede{font-size:16px;max-width:78ch;margin:0}
+.lede+.lede{margin-top:8px}
+p.dis{margin:10px 0 0}
+#status{margin:10px 0 0;font-size:14px;color:var(--mut);min-height:1.55em}
+.acct{margin-top:14px;max-width:62ch}
 .arow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .acct .fl{margin-top:0}
 .imp{margin-top:12px;border:2px solid var(--ln);padding:10px 14px;background:var(--soft)}
@@ -114,6 +114,9 @@ textarea:disabled{opacity:.6}
 .hl{outline:3px solid var(--em);outline-offset:4px}
 .foot{padding:20px max(5vw,16px) 40px;font-size:14px;color:var(--mut)}
 @media(min-width:900px){
+.top>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,360px);column-gap:56px;align-items:start}
+.top h1{grid-column:1/-1;max-width:none}
+.side .acct{margin-top:2px}
 .split{grid-template-columns:minmax(16px,1fr) minmax(0,400px) minmax(0,840px) minmax(16px,1fr)}
 .list{grid-column:1/3;border-right:2px solid var(--ln);padding:0 28px 0 0;display:flex;justify-content:flex-end}
 .list>div{width:100%;max-width:400px;padding:6px 0 32px 16px;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto}
@@ -137,12 +140,16 @@ textarea:disabled{opacity:.6}
 <body>
 <header class="top"><div>
 <h1>Where I stand on AI safety’s open debates, and where you do</h1>
+<div class="intro">
 <p class="lede">One of my main takeaways from the conference: everyone I talked with wanted the same thing, for AI to go well for the world, and yet we often had very different views on how to get there.</p>
-<p class="lede">So I wrote down my current leaning on each of the 13 open debates I had there. On every one, at least one person I talked with leaned differently than me. I’m open to changing my mind on all of them, and I have a ton of respect for everyone I disagreed with.</p>
+<p class="lede">So I wrote down my current leaning on each of the open debates I had there. On every one, at least one person I talked with leaned differently than me. I’m open to changing my mind on all of them, and I have a ton of respect for everyone I disagreed with.</p>
 <p class="lede">Add where you stand and why, then reply to others to work out what a disagreement really comes down to.</p>
 <p class="small dis">These are my personal views, not those of my employer.</p>
+</div>
+<div class="side">
 <div class="acct" id="acct"></div>
 <p id="status" role="status">Loading positions…</p>
+</div>
 </div></header>
 <main class="split">
 <nav class="list" id="list" aria-label="Questions"></nav>

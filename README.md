@@ -2,7 +2,7 @@
 
 Where I stand on AI safety’s open debates, and where you do. My current leaning on 13 debates from a conference, where on each one at least one person I talked with leaned differently than me. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to.
 
-**Live:** _link to come once it’s deployed on Vercel_
+**Live:** https://ai-safety-debates.vercel.app
 
 ## How it works
 
