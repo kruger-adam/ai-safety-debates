@@ -25,7 +25,7 @@ const Q=[
 ];
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -92,7 +92,8 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <h3 class="sh">Where people stand</h3>
 <div class="spec" id="spec"></div>
 <section id="mine" aria-label="My view"></section>
-<form class="you" id="you" novalidate>
+<div class="addbar" id="addbar" hidden></div>
+<form class="you" id="you" novalidate hidden>
 <h3 id="yh">${o?'Set my view':'Where do you stand?'}</h3>
 <p class="small">${o?'Visitors see this as “My view” at the top of the question.':'Your display name and answer are public.'}</p>
 <div class="opts" role="radiogroup" aria-labelledby="yh">${q.o.map((x,j)=>`<input type="radio" name="st" id="st${j}" value="${j}"><label for="st${j}">${x}</label>`).join('')}</div>
@@ -101,11 +102,11 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <label class="fl" for="chg">What would change ${o?'my':'your'} mind?</label>
 <textarea id="chg" rows="2" maxlength="1000"></textarea>
 <label class="ck"><input type="checkbox" id="uns"> <span>I’m not sure yet. I’d need to think more, but I’m open to arguments and to changing my mind.</span></label>
-<div class="act"><button class="btn" id="save" type="submit">Save</button><button class="btn alt" id="clr" type="button" hidden>Remove</button><span id="fmsg" role="status"></span></div>
+<div class="act"><button class="btn" id="save" type="submit">Save</button><button class="btn alt" id="clr" type="button" hidden>Remove</button><button class="linkbtn" id="fclose" type="button">Cancel</button><span id="fmsg" role="status"></span></div>
 <p class="small" id="fnote" hidden></p>
 </form>
 <section id="talk" aria-label="Discussion"></section></div>`;
-  fillForm();paintSpec();paintRegions();
+  S.addH=null;fillForm();paintSpec();paintRegions();paintAdd();
 }
 
 function paintSpec(){
@@ -143,7 +144,7 @@ function mineHTML(){
   const q=QI[S.sel],own=ownerId(),p=own&&S.people[own],a=p&&p.a[q.id];
   if(!a){
     const st=S.got?'Not written yet':S.dbState==='none'?'Not available':S.failed?'Not loaded':'Loading…';
-    const tx=S.got?(isOwner()?'Choose a position in the form below and it will show here.':'I haven’t recorded my view on this one yet.'):'';
+    const tx=S.got?(isOwner()?'Use “Set my view” below and it will show here.':'I haven’t recorded my view on this one yet.'):'';
     return `<div class="mine"><p class="lab">My view</p><p class="st">${st}</p>${tx?`<p class="tx">${tx}</p>`:''}</div>`;
   }
   return `<div class="mine" id="p-${safe(own)}"><p class="lab">My view${a.t?' · updated '+when(a.t):''}</p><p class="st">${q.o[a.s]}</p>${a.w?`<p class="tx">${esc(a.w)}</p>`:''}${a.u?`<h4>What would change my mind</h4><p class="tx">${OPEN}</p>${sugBtn(own)}`:a.c?`<h4>What would change my mind</h4><p class="tx">${esc(a.c)}</p>`:''}</div>${threadHTML(own,q)}`;
@@ -239,6 +240,26 @@ function setFormState(){
   }
   n.innerHTML=note;n.hidden=ok;
 }
+// The form stays folded behind one button until someone opens it, so readers go straight from my view to everyone's reasoning.
+function formOpen(){return S.open===S.sel||!!S.f[S.sel];}
+function addHTML(){
+  if(S.dbState!=='ok'||!S.got||!S.authReady)return '';
+  const q=QI[S.sel],o=isOwner(),sv=saved();
+  if(!S.me)return '<div class="arow"><button class="btn" type="button" data-signin="1" data-open="1">Add your position</button><span class="small">Sign in with Google to add yours. Reading doesn’t need an account.</span></div>';
+  const label=o?(sv?'Edit my view':'Set my view'):(sv?'Edit your position':'Add your position');
+  const cur=sv&&!o?`<span>Your position: <b>${q.o[sv.s]}</b></span>`:'';
+  const msg=S.addMsg?`<span class="small" role="status">${esc(S.addMsg)}</span>`:'';
+  return `<div class="arow">${cur}<button class="btn${sv?' alt':''}" type="button" id="addpos">${label}</button>${msg}</div>`;
+}
+function paintAdd(focus){
+  const bar=$('#addbar'),f=$('#you');if(!bar||!f)return;
+  const open=formOpen();f.hidden=!open;
+  const h=open?'':addHTML();bar.hidden=!h;
+  if(h!==S.addH){const had=bar.contains(document.activeElement);S.addH=h;bar.innerHTML=h;focus=focus||had;}
+  if(focus){const b=$('#addpos')||bar.querySelector('button');if(b)b.focus({preventScroll:true});}
+}
+function openForm(){S.open=S.sel;S.addMsg='';paintAdd();const r=document.querySelector('#you input[name=st]:checked')||$('#st0');if(r)r.focus();}
+function closeForm(m){delete S.f[S.sel];S.open=null;S.addMsg=m||'';fillForm();paintAdd(true);}
 function status(){
   let t='';
   if(S.dbState==='none')t=S.failed||'Positions aren’t available right now.';
@@ -253,11 +274,11 @@ function status(){
 }
 function refresh(){
   if(S.builtOwner!==isOwner()&&!S.f[S.sel])buildDetail();
-  paintRegion('#acct');paintList();syncForm();paintSpec();paintRegions();status();
+  paintRegion('#acct');paintList();syncForm();paintAdd();paintSpec();paintRegions();status();
 }
 function select(id,scroll){
   if(!has(id)||(id===S.sel&&$('#dq')))return;
-  S.sel=id;S.reply=null;S.sug=false;paintList();buildDetail();
+  S.sel=id;S.reply=null;S.sug=false;S.open=null;S.addMsg='';paintList();buildDetail();
   if(!scroll)return;
   const d=$('#detail'),r=d.getBoundingClientRect();
   if(innerWidth<900||r.top<0)d.scrollIntoView({behavior:reduce?'auto':'smooth'});
@@ -314,7 +335,7 @@ async function savePos(){
   if(!canPost())return;
   if(v.s==null){msg.textContent='Pick a position first.';return;}
   const u=!!v.u,w=v.w.trim().slice(0,1500),c=u?'':v.c.trim().slice(0,1000),sv=saved();
-  if(sv&&sv.s===v.s&&sv.w===w&&sv.c===c&&!!sv.u===u){delete S.f[qid];msg.textContent='No changes to save.';return;}
+  if(sv&&sv.s===v.s&&sv.w===w&&sv.c===c&&!!sv.u===u){closeForm('No changes to save.');return;}
   const b=$('#save');b.disabled=true;msg.textContent='Saving…';
   const {F}=S.fb;
   // First save also records when it was first posted; later saves leave that date alone.
@@ -323,7 +344,7 @@ async function savePos(){
   try{
     await F.setDoc(qref(qid),{a:{[S.me]:entry}},{merge:true});
     delete S.f[qid];
-    if(S.sel===qid&&msg.isConnected)msg.textContent='Saved.';
+    if(S.sel===qid&&msg.isConnected)closeForm('Saved.');
   }catch(e){if(msg.isConnected)msg.textContent=errText(e);}
   finally{if(b.isConnected)b.disabled=!canPost();}
 }
@@ -337,7 +358,7 @@ async function clearPos(b){
   if(!canPost()||!arm(b))return;
   const qid=S.sel,msg=$('#fmsg'),{F}=S.fb;
   b.disabled=true;msg.textContent='Removing…';
-  try{await F.updateDoc(qref(qid),new F.FieldPath('a',S.me),F.deleteField());delete S.f[qid];if(msg.isConnected){msg.textContent='Removed.';fillForm();}}
+  try{await F.updateDoc(qref(qid),new F.FieldPath('a',S.me),F.deleteField());delete S.f[qid];if(S.sel===qid&&msg.isConnected)closeForm('Removed.');}
   catch(e){if(msg.isConnected)msg.textContent=errText(e);}
   finally{if(b.isConnected){b.disabled=false;delete b.dataset.armed;b.textContent='Remove';}}
 }
@@ -426,7 +447,9 @@ document.addEventListener('focusout',()=>setTimeout(flush,0));
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const d=t.dataset;
-  if(d.signin)signIn();
+  if(d.signin){if(d.open)S.wantOpen=S.sel;signIn();}
+  else if(t.id==='addpos')openForm();
+  else if(t.id==='fclose')closeForm();
   else if(t.id==='signout')signOutNow();
   else if(t.id==='nm-save')saveName();
   else if(t.id==='nm-edit'){S.editName=true;S.acctMsg='';delete S.ad['nm-in'];paintAcct('nm-in');}
@@ -471,7 +494,8 @@ async function connect(){
   S.fb={A,F,auth,fs};S.dbState='ok';
   A.onAuthStateChanged(auth,u=>{
     const id=u?u.uid:null;
-    if(id!==S.me){S.me=id;S.editName=false;S.reply=null;S.f={};S.acctMsg='';S.ad={};}
+    if(id!==S.me){S.me=id;S.editName=false;S.reply=null;S.f={};S.acctMsg='';S.ad={};S.open=id&&S.wantOpen===S.sel?S.sel:null;S.addMsg='';}
+    if(id)S.wantOpen=null;
     S.authUser=u;S.authReady=true;refresh();fillForm();
   });
   const fail=()=>{clearTimeout(timer);if(!S.got)S.failed='Positions couldn’t be loaded. Reload the page to try again.';refresh();};

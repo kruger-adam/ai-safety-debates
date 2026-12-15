@@ -7,12 +7,14 @@ Where I stand on AI safety’s open debates, and where you do. My current leanin
 ## How it works
 
 - Anyone can read everything without an account.
-- To add a position or reply, people sign in with Google, then choose a display name. Pseudonyms are fine, and email addresses are never shown.
+- To add a position or reply, people sign in with Google, then choose a display name. Email addresses are never shown.
+- On each question, the form for adding a position stays folded behind an “Add your position” button, so readers go straight from my view to everyone’s reasoning.
 - Each question shows my view, how everyone else splits across the five options, each person’s reasoning and what would change their mind, replies under each position, and a list of “possible roots of disagreement” collected from replies people flag.
 - Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).
 - A “not sure yet” tick box covers “I’d need to think more, but I’m open to arguments and to changing my mind.” Others can then suggest what might change that person’s mind.
 - People can change or remove their own positions and replies at any time. The page owner can also remove any reply.
 - New positions and replies appear live for everyone viewing the page.
+- Shared links show a preview card: `src/og.png`, drawn by `tools/og-image.js` (run it on a Mac with `osascript -l JavaScript tools/og-image.js "$PWD/src/og.png"`). The preview tags in `src/index.html` name the live address, so change them if the site moves to another domain.
 
 ## Stack
 

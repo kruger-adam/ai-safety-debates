@@ -10,6 +10,7 @@ A static page (`src/`) built into `dist/` by `build.mjs` and deployed on Vercel.
 - `build.mjs`: writes `dist/`, including `config.js` (from env vars) and the Firebase browser files in `dist/vendor/`, with their imports pointed at our own copy instead of Google’s CDN
 - `dev-server.mjs`: local server with the same security headers as production
 - `firebase.json`: emulator settings for local testing
+- `src/og.png` and `tools/og-image.js`: the link-preview image and the Mac script that draws it
 
 ## Data
 
