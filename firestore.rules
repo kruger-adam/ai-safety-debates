@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Access rules for the AI safety debates site. Paste into Firebase console → Firestore Database → Rules.
+// Access rules for the AI safety open questions site. Paste into Firebase console → Firestore Database → Rules.
 //
 // Layout (one document per question keeps reads low: a page load costs about 15 reads, however many people join):
 //   q/{questionId}  a: { <uid>: {s, w, c, u, t, f} }        each person's position
@@ -9,7 +9,7 @@ rules_version = '2';
 //                   mod:  author whose reply the page owner is removing
 //   meta/names      { <uid>: display name }
 //   meta/site       { owner: <uid> }   set by hand in the Firebase console
-//   s/{uid}         i: { <id>: {x, w, t} }   debates this person suggested adding; only they and the page owner can read them
+//   s/{uid}         i: { <id>: {x, w, t} }   questions this person suggested adding; only they and the page owner can read them
 //                   last: id of the suggestion just added
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -98,7 +98,7 @@ service cloud.firestore {
         && after().size() <= 20000;
     }
 
-    // Suggested debates: one document per person, readable only by that person and the page owner.
+    // Suggested questions: one document per person, readable only by that person and the page owner.
     // A person can add one suggestion at a time (named in `last`, up to 20 kept) or remove their own.
     // The page owner can remove anyone's suggestions but not add or change them.
     function validSuggestion(v) {

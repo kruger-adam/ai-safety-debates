@@ -1,4 +1,4 @@
-// AI safety debates: page logic.
+// AI safety’s open questions: page logic.
 // Positions and replies are stored in Cloud Firestore and people sign in with Google (Firebase).
 // config.js (written by build.mjs) holds the Firebase web settings. They are public by design:
 // firestore.rules controls who can change what.
@@ -78,7 +78,7 @@ function paintList(){
     h+=`<li><a class="row${on?' on':''}" id="r-${q.id}" href="#${q.id}"${on?' aria-current="true"':''}><span class="rt">${q.t}</span><span class="rm">${rm}</span><span class="hist" aria-hidden="true">${c.map((n,i)=>`<i class="${i===ms?'m':''}${i===ys?' y':''}"><b style="height:${n?Math.max(14,Math.round(n/mx*100)):0}%"></b></i>`).join('')}</span></a></li>`;
   }
   const ns=isOwner()&&S.sg.got?S.sg.all.length:0;
-  const cta=isOwner()?`<button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggested debates${S.sg.got?` (${ns})`:''}</button>`:`Missing a debate? <button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggest one</button>`;
+  const cta=isOwner()?`<button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggested questions${S.sg.got?` (${ns})`:''}</button>`:`Missing a question? <button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggest one</button>`;
   $('#list').innerHTML=`<div>${h}</ul><p class="sgcta">${cta}</p></div>`;
   if(aid){const n=document.getElementById(aid);if(n)n.focus({preventScroll:true});}
 }
@@ -194,8 +194,8 @@ function importHTML(){
   const p=S.people[S.me];if(p&&Object.keys(p.a).length)return '';
   return `<details class="imp"><summary>Import my answers from the earlier version</summary><label class="fl" for="imp-t">Paste the exported answers</label><textarea id="imp-t" rows="4"></textarea><div class="act"><button class="btn" type="button" id="imp-go">Import</button></div></details>`;
 }
-// ---- Suggested debates ----
-// Visitors suggest debates to add. Only they and the page owner can read them (see firestore.rules).
+// ---- Suggested questions ----
+// Visitors suggest questions to add. Only they and the page owner can read them (see firestore.rules).
 function sgItems(uid,d){
   const i=d&&d.i&&typeof d.i==='object'?d.i:{};
   return Object.keys(i).filter(k=>i[k]&&typeof i[k]==='object'&&typeof i[k].x==='string'&&i[k].x).map(k=>({id:k,by:uid,x:i[k].x.slice(0,300),w:str(i[k].w,1000),t:millis(i[k].t)}));
@@ -206,18 +206,18 @@ function sgItemHTML(m,o){
 function suggHTML(){
   const g=S.sg,ready=S.dbState==='ok'&&S.authReady;
   if(isOwner()){
-    let h='<h2 id="sgh">Suggested debates</h2><p class="small">Visitors suggest these from this spot on the page. Only you can see them.</p>';
+    let h='<h2 id="sgh">Suggested questions</h2><p class="small">Visitors suggest these from this spot on the page. Only you can see them.</p>';
     if(g.err)return h+`<p class="mut">${esc(g.err)}</p>`;
     if(!g.got)return h+'<p class="mut">Loading suggestions…</p>';
     return h+(g.all.length?`<ul class="sgl">${g.all.map(m=>sgItemHTML(m,true)).join('')}</ul>`:'<p class="mut">No suggestions yet.</p>');
   }
-  let h='<h2 id="sgh">Suggest a debate</h2><p class="sgp">Know an open debate in AI safety that isn’t on this list? Suggest it and I’ll consider adding it. Only I see suggestions, along with your display name.</p>';
+  let h='<h2 id="sgh">Suggest a question</h2><p class="sgp">Is there an open question people in AI safety disagree on that isn’t on this list? Suggest it and I’ll consider adding it. Only I see suggestions, along with your display name.</p>';
   if(!ready)return h;
   const msg=g.msg?`<span class="small" role="status">${esc(g.msg)}</span>`:'';
-  if(!S.me)return h+`<div class="arow"><button class="btn" type="button" id="sg-in" data-signin="1" data-sg="1">Suggest a debate</button><span class="small">You’ll sign in with Google first.</span>${msg}</div>`;
+  if(!S.me)return h+`<div class="arow"><button class="btn" type="button" id="sg-in" data-signin="1" data-sg="1">Suggest a question</button><span class="small">You’ll sign in with Google first.</span>${msg}</div>`;
   if(g.open){
-    h+=`<form id="sgf" novalidate><label class="fl" for="sg-x">The debate, as a statement or a question</label><textarea id="sg-x" data-draft="sg:x" rows="2" maxlength="300" placeholder="Something people could agree or disagree with">${esc(S.drafts['sg:x']||'')}</textarea><label class="fl" for="sg-w">Why people disagree, or any context (optional)</label><textarea id="sg-w" data-draft="sg:w" rows="3" maxlength="1000">${esc(S.drafts['sg:w']||'')}</textarea><div class="act"><button class="btn" type="submit" id="sg-send"${g.busy?' disabled':''}>Send suggestion</button><button class="linkbtn" type="button" id="sg-cancel">Cancel</button>${msg}</div></form>`;
-  }else h+=`<div class="arow"><button class="btn" type="button" id="sg-open" data-sgopen="1">Suggest a debate</button>${msg}</div>`;
+    h+=`<form id="sgf" novalidate><label class="fl" for="sg-x">Your question</label><textarea id="sg-x" data-draft="sg:x" rows="2" maxlength="300" placeholder="A question, or a statement people could agree or disagree with">${esc(S.drafts['sg:x']||'')}</textarea><label class="fl" for="sg-w">Why people disagree, or any context (optional)</label><textarea id="sg-w" data-draft="sg:w" rows="3" maxlength="1000">${esc(S.drafts['sg:w']||'')}</textarea><div class="act"><button class="btn" type="submit" id="sg-send"${g.busy?' disabled':''}>Send suggestion</button><button class="linkbtn" type="button" id="sg-cancel">Cancel</button>${msg}</div></form>`;
+  }else h+=`<div class="arow"><button class="btn" type="button" id="sg-open" data-sgopen="1">Suggest a question</button>${msg}</div>`;
   if(g.err)h+=`<p class="mut">${esc(g.err)}</p>`;
   else if(g.mine.length)h+=`<h3>Your suggestions</h3><ul class="sgl">${g.mine.map(m=>sgItemHTML(m,false)).join('')}</ul>`;
   return h;
@@ -258,7 +258,7 @@ async function sendSugg(){
   const g=S.sg;
   if(!S.fb||!S.me||g.busy)return;
   const x=(S.drafts['sg:x']||'').trim().slice(0,300),w=(S.drafts['sg:w']||'').trim().slice(0,1000);
-  if(x.length<3){g.msg='Write the debate first.';paintSugg('sg-x');return;}
+  if(x.length<3){g.msg='Write the question first.';paintSugg('sg-x');return;}
   if(g.mine.length>=MAX_SUGG){g.msg=`You can keep up to ${MAX_SUGG} suggestions. Remove an older one to send another.`;paintSugg();return;}
   const {F,fs}=S.fb,rid=newId();
   g.busy=true;g.msg='Sending…';paintSugg();

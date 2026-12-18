@@ -1,6 +1,6 @@
-# AI safety debates
+# AI safety’s open questions
 
-Where I stand on AI safety’s open debates, and where you do. My current leaning on 13 debates from a conference, where on each one at least one person I talked with leaned differently than me. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to.
+Where I stand on AI safety’s open questions, and where you do. My current leaning on 13 questions from a conference, where on each one at least one person I talked with leaned differently than me. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to.
 
 **Live:** https://ai-safety-debates.vercel.app
 
@@ -13,7 +13,7 @@ Where I stand on AI safety’s open debates, and where you do. My current leanin
 - Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).
 - A “not sure yet” tick box covers “I’d need to think more, but I’m open to arguments and to changing my mind.” Others can then suggest what might change that person’s mind.
 - People can change or remove their own positions and replies at any time. The page owner can also remove any reply.
-- Signed-in visitors can suggest a debate to add, from the bottom of the page (the end of the question list links there). Only they and the page owner can see a suggestion. The owner sees every suggestion there, with a count at the end of the list, and can remove them; each person can keep up to 20.
+- Signed-in visitors can suggest a question to add, from the bottom of the page (the end of the question list links there). Only they and the page owner can see a suggestion. The owner sees every suggestion there, with a count at the end of the list, and can remove them; each person can keep up to 20.
 - New positions and replies appear live for everyone viewing the page.
 - Shared links show a preview card: `src/og.png`, drawn by `tools/og-image.js` (run it on a Mac with `osascript -l JavaScript tools/og-image.js "$PWD/src/og.png"`). The preview tags in `src/index.html` name the live address, so change them if the site moves to another domain.
 
@@ -27,7 +27,7 @@ Each question is one Firestore document, so a visit costs about 15 reads however
 
 ## Security
 
-- `firestore.rules` decides who can do what. Anyone can read positions, replies and names; suggested debates are readable only by their author and the page owner. People can only change their own name, positions, replies and suggestions. Nobody can set the page owner from the site; it is set by hand in the Firebase console. Dates come from the server clock, and there are limits on text length and on replies (50 per person per question).
+- `firestore.rules` decides who can do what. Anyone can read positions, replies and names; suggested questions are readable only by their author and the page owner. People can only change their own name, positions, replies and suggestions. Nobody can set the page owner from the site; it is set by hand in the Firebase console. Dates come from the server clock, and there are limits on text length and on replies (50 per person per question).
 - The page holds only Firebase’s web app settings, which every Firebase site sends to the browser. They aren’t secret: the rules are what protect the data. The build stops if it’s given a service account or private key.
 - Sign-in is Google’s. The site never sees passwords.
 - The Firebase browser code is served from this site, not Google’s CDN. `vercel.json` sets a strict Content-Security-Policy: only the site’s own scripts and Google’s sign-in helper can run.

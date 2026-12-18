@@ -47,9 +47,9 @@ function run(argv) {
 
   // Right: label, headline, line.
   const x = 300 + M, w = W - x - M;
-  text('AI SAFETY DEBATES', font(26, true), greenText, x, 150, w, 36);
-  text('Where people stand on AI safety’s open debates', font(64, true), ink, x, 208, w, 160, 74);
-  text('My current leaning on each debate, where everyone else stands, and a place to work out why we disagree.', font(28, false), mut, x, 386, w, 110, 38);
+  text('AI SAFETY’S OPEN QUESTIONS', font(26, true), greenText, x, 150, w, 36);
+  text('Where people stand on AI safety’s open questions', font(64, true), ink, x, 208, w, 160, 74);
+  text('My current leaning on each question, where everyone else stands, and a place to work out why we disagree.', font(28, false), mut, x, 386, w, 110, 38);
 
   $.NSGraphicsContext.restoreGraphicsState;
   const data = rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $.NSMutableDictionary.alloc.init);
