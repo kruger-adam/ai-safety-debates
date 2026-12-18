@@ -125,6 +125,18 @@ textarea:disabled{opacity:.6}
 .linkbtn.sm{font-size:14px;min-height:32px;padding:4px 0}
 .hl{outline:3px solid var(--em);outline-offset:4px}
 .foot{padding:20px max(5vw,16px) 40px;font-size:14px;color:var(--mut)}
+.sgcta{margin:20px 0 0;font-size:15px}
+.sugg{padding:clamp(24px,3vw,40px) max(5vw,16px) 8px}
+.sugg>div{max-width:1240px;margin:0 auto}
+.sugg h2{font-size:22px;font-weight:800;line-height:1.15;margin:0 0 8px}
+.sugg h3{font-size:17px;font-weight:800;margin:24px 0 4px}
+.sgp{margin:0 0 14px;max-width:70ch}
+.sugg .arow .small{margin:0}
+#sgf{max-width:70ch;border:2px solid var(--ln);background:var(--soft);padding:clamp(16px,2.5vw,24px)}
+#sgf .fl:first-child{margin-top:0}
+.sgl{list-style:none;margin:8px 0 0;padding:0;max-width:80ch}
+.sgl li{border-top:2px solid var(--ln);padding:12px 0 6px}
+.sgl .tx{margin-bottom:4px}
 @media(min-width:900px){
 .top>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,360px);column-gap:56px;align-items:start}
 .top h1{grid-column:1/-1;max-width:none}
@@ -167,7 +179,8 @@ textarea:disabled{opacity:.6}
 <nav class="list" id="list" aria-label="Questions"></nav>
 <section class="detail" id="detail" aria-label="Selected question"></section>
 </main>
-<footer class="foot"><p>Display names, positions and replies are public. Sign-in is with Google, and email addresses are never shown. You can change or remove your own posts at any time.</p></footer>
+<section class="sugg" aria-labelledby="sgh"><div id="sugg"></div></section>
+<footer class="foot"><p>Display names, positions and replies are public. Suggested debates are seen only by me. Sign-in is with Google, and email addresses are never shown. You can change or remove your own posts and suggestions at any time.</p></footer>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>

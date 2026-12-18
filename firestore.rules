@@ -9,6 +9,8 @@ rules_version = '2';
 //                   mod:  author whose reply the page owner is removing
 //   meta/names      { <uid>: display name }
 //   meta/site       { owner: <uid> }   set by hand in the Firebase console
+//   s/{uid}         i: { <id>: {x, w, t} }   debates this person suggested adding; only they and the page owner can read them
+//                   last: id of the suggestion just added
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -94,6 +96,36 @@ service cloud.firestore {
         && after().diff(before()).affectedKeys().hasOnly([me()])
         && (!(me() in after()) || (after()[me()] is string && after()[me()].size() >= 1 && after()[me()].size() <= 60))
         && after().size() <= 20000;
+    }
+
+    // Suggested debates: one document per person, readable only by that person and the page owner.
+    // A person can add one suggestion at a time (named in `last`, up to 20 kept) or remove their own.
+    // The page owner can remove anyone's suggestions but not add or change them.
+    function validSuggestion(v) {
+      return v is map
+        && v.keys().hasOnly(['x', 'w', 't']) && v.keys().hasAll(['x', 'w', 't'])
+        && v.x is string && v.x.size() >= 3 && v.x.size() <= 300
+        && v.w is string && v.w.size() <= 1000
+        && v.t == request.time;
+    }
+    function validSuggestionDoc() {
+      return after().keys().hasOnly(['i', 'last'])
+        && newMap('i') is map
+        && (!('last' in after()) || (after().last is string && after().last.size() <= 40));
+    }
+    function suggestionsOk(uid) {
+      let d = newMap('i').diff(oldMap('i'));
+      return d.changedKeys().size() == 0
+        && ((me() == uid
+             && (d.addedKeys().size() == 0
+                 || (d.addedKeys().hasOnly([after().get('last', '')])
+                     && newMap('i').size() <= 20
+                     && validSuggestion(newMap('i')[after().last]))))
+            || (d.addedKeys().size() == 0 && isOwner()));
+    }
+    match /s/{uid} {
+      allow read: if signedIn() && (me() == uid || isOwner());
+      allow create, update: if signedIn() && validSuggestionDoc() && suggestionsOk(uid);
     }
 
     // meta/site holds who the page owner is. Set it in the Firebase console: no rule lets the site

@@ -16,6 +16,7 @@ A static page (`src/`) built into `dist/` by `build.mjs` and deployed on Vercel.
 
 - `q/{questionId}`: `a.<uid>` is a person’s position `{s, w, c, u, t, f}`; `r.<uid>.<replyId>` is a reply `{to, x, k, t}`; `last` names the reply just added; `mod` names the author whose reply the owner is removing.
 - `meta/names`: `<uid>: display name`. `meta/site`: `{owner: uid}`, set only in the Firebase console.
+- `s/{uid}`: that person's suggested debates, `i.<id>` = `{x, w, t}`; `last` names the one just added. Private: only the author and the page owner can read it.
 
 ## Rules
 

@@ -25,7 +25,7 @@ const Q=[
 ];
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -36,6 +36,7 @@ const clip=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pend=new Set();
 const MAX_REPLIES=50;
+const MAX_SUGG=20;
 let ptr=false,timer=0;
 
 // Keeps answers for known questions only, with the same length limits as the database rules.
@@ -76,7 +77,9 @@ function paintList(){
     const on=q.id===S.sel;
     h+=`<li><a class="row${on?' on':''}" id="r-${q.id}" href="#${q.id}"${on?' aria-current="true"':''}><span class="rt">${q.t}</span><span class="rm">${rm}</span><span class="hist" aria-hidden="true">${c.map((n,i)=>`<i class="${i===ms?'m':''}${i===ys?' y':''}"><b style="height:${n?Math.max(14,Math.round(n/mx*100)):0}%"></b></i>`).join('')}</span></a></li>`;
   }
-  $('#list').innerHTML=`<div>${h}</ul></div>`;
+  const ns=isOwner()&&S.sg.got?S.sg.all.length:0;
+  const cta=isOwner()?`<button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggested debates${S.sg.got?` (${ns})`:''}</button>`:`Missing a debate? <button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggest one</button>`;
+  $('#list').innerHTML=`<div>${h}</ul><p class="sgcta">${cta}</p></div>`;
   if(aid){const n=document.getElementById(aid);if(n)n.focus({preventScroll:true});}
 }
 
@@ -191,7 +194,88 @@ function importHTML(){
   const p=S.people[S.me];if(p&&Object.keys(p.a).length)return '';
   return `<details class="imp"><summary>Import my answers from the earlier version</summary><label class="fl" for="imp-t">Paste the exported answers</label><textarea id="imp-t" rows="4"></textarea><div class="act"><button class="btn" type="button" id="imp-go">Import</button></div></details>`;
 }
-const REG={'#mine':mineHTML,'#talk':talkHTML,'#acct':acctHTML};
+// ---- Suggested debates ----
+// Visitors suggest debates to add. Only they and the page owner can read them (see firestore.rules).
+function sgItems(uid,d){
+  const i=d&&d.i&&typeof d.i==='object'?d.i:{};
+  return Object.keys(i).filter(k=>i[k]&&typeof i[k]==='object'&&typeof i[k].x==='string'&&i[k].x).map(k=>({id:k,by:uid,x:i[k].x.slice(0,300),w:str(i[k].w,1000),t:millis(i[k].t)}));
+}
+function sgItemHTML(m,o){
+  return `<li id="sg-${safe(m.by)}-${safe(m.id)}"><p class="meta">${o?`<b>${esc(nm(m.by))}</b>`:''}<span>${when(m.t)}</span></p><p class="tx">${esc(m.x)}</p>${m.w?`<p class="tx mut">${esc(m.w)}</p>`:''}<button type="button" class="linkbtn sm" id="sgd-${safe(m.by)}-${safe(m.id)}" data-sgdel="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button></li>`;
+}
+function suggHTML(){
+  const g=S.sg,ready=S.dbState==='ok'&&S.authReady;
+  if(isOwner()){
+    let h='<h2 id="sgh">Suggested debates</h2><p class="small">Visitors suggest these from this spot on the page. Only you can see them.</p>';
+    if(g.err)return h+`<p class="mut">${esc(g.err)}</p>`;
+    if(!g.got)return h+'<p class="mut">Loading suggestions…</p>';
+    return h+(g.all.length?`<ul class="sgl">${g.all.map(m=>sgItemHTML(m,true)).join('')}</ul>`:'<p class="mut">No suggestions yet.</p>');
+  }
+  let h='<h2 id="sgh">Suggest a debate</h2><p class="sgp">Know an open debate in AI safety that isn’t on this list? Suggest it and I’ll consider adding it. Only I see suggestions, along with your display name.</p>';
+  if(!ready)return h;
+  const msg=g.msg?`<span class="small" role="status">${esc(g.msg)}</span>`:'';
+  if(!S.me)return h+`<div class="arow"><button class="btn" type="button" id="sg-in" data-signin="1" data-sg="1">Suggest a debate</button><span class="small">You’ll sign in with Google first.</span>${msg}</div>`;
+  if(g.open){
+    h+=`<form id="sgf" novalidate><label class="fl" for="sg-x">The debate, as a statement or a question</label><textarea id="sg-x" data-draft="sg:x" rows="2" maxlength="300" placeholder="Something people could agree or disagree with">${esc(S.drafts['sg:x']||'')}</textarea><label class="fl" for="sg-w">Why people disagree, or any context (optional)</label><textarea id="sg-w" data-draft="sg:w" rows="3" maxlength="1000">${esc(S.drafts['sg:w']||'')}</textarea><div class="act"><button class="btn" type="submit" id="sg-send"${g.busy?' disabled':''}>Send suggestion</button><button class="linkbtn" type="button" id="sg-cancel">Cancel</button>${msg}</div></form>`;
+  }else h+=`<div class="arow"><button class="btn" type="button" id="sg-open" data-sgopen="1">Suggest a debate</button>${msg}</div>`;
+  if(g.err)h+=`<p class="mut">${esc(g.err)}</p>`;
+  else if(g.mine.length)h+=`<h3>Your suggestions</h3><ul class="sgl">${g.mine.map(m=>sgItemHTML(m,false)).join('')}</ul>`;
+  return h;
+}
+// Owner: every suggestion. Anyone else signed in: only their own. Waits for meta/site so it knows who the owner is.
+function syncSugg(){
+  const g=S.sg,mode=!S.fb||!S.me||!S.gotM?'':isOwner()?'all':'mine',key=mode&&mode+':'+S.me;
+  if(key===g.key)return;
+  if(g.unsub){g.unsub();g.unsub=null;}
+  g.key=key;g.mine=[];g.all=[];g.got=false;g.err='';
+  if(!key)return;
+  const {F,fs}=S.fb;
+  const fail=()=>{if(g.key!==key)return;g.got=true;g.err='Suggestions couldn’t be loaded. Reload the page to try again.';paintRegion('#sugg');};
+  if(mode==='all')g.unsub=F.onSnapshot(F.collection(fs,'s'),snap=>{
+    if(g.key!==key)return;
+    const all=[];for(const d of snap.docs)all.push(...sgItems(d.id,d.data({serverTimestamps:'estimate'})));
+    g.all=all.sort((a,b)=>b.t-a.t);g.got=true;paintRegion('#sugg');paintList();
+  },fail);
+  else g.unsub=F.onSnapshot(F.doc(fs,'s',S.me),d=>{
+    if(g.key!==key)return;
+    g.mine=sgItems(S.me,d.exists()?d.data({serverTimestamps:'estimate'}):{}).sort((a,b)=>b.t-a.t);g.got=true;paintRegion('#sugg');
+  },fail);
+}
+// Repaints the suggestion area even while one of its fields has focus, then focuses a field.
+function paintSugg(focusId){
+  const a=document.activeElement;if(a&&$('#sugg').contains(a))a.blur();
+  paintRegion('#sugg');
+  if(focusId){const n=document.getElementById(focusId);if(n)n.focus({preventScroll:true});}
+}
+function openSugg(){
+  const g=S.sg;
+  if(S.me&&!isOwner()){g.open=true;g.msg='';paintSugg('sg-x');}
+  else{const b=$('#sg-in');if(b)b.focus({preventScroll:true});}
+  $('#sugg').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
+}
+function closeSugg(m){S.sg.open=false;S.sg.msg=m||'';paintSugg('sg-open');}
+async function sendSugg(){
+  const g=S.sg;
+  if(!S.fb||!S.me||g.busy)return;
+  const x=(S.drafts['sg:x']||'').trim().slice(0,300),w=(S.drafts['sg:w']||'').trim().slice(0,1000);
+  if(x.length<3){g.msg='Write the debate first.';paintSugg('sg-x');return;}
+  if(g.mine.length>=MAX_SUGG){g.msg=`You can keep up to ${MAX_SUGG} suggestions. Remove an older one to send another.`;paintSugg();return;}
+  const {F,fs}=S.fb,rid=newId();
+  g.busy=true;g.msg='Sending…';paintSugg();
+  try{
+    await F.setDoc(F.doc(fs,'s',S.me),{i:{[rid]:{x,w,t:F.serverTimestamp()}},last:rid},{merge:true});
+    S.drafts['sg:x']='';S.drafts['sg:w']='';g.busy=false;closeSugg('Thanks! I’ll take a look.');
+  }catch(e){g.busy=false;g.msg=errText(e);paintSugg();}
+}
+async function delSugg(b){
+  if(!S.fb||!arm(b))return;
+  const {F,fs}=S.fb;
+  b.disabled=true;
+  try{await F.updateDoc(F.doc(fs,'s',b.dataset.by),new F.FieldPath('i',b.dataset.sgdel),F.deleteField());}
+  catch(e){if(b.isConnected){b.disabled=false;delete b.dataset.armed;b.textContent=errText(e);}}
+}
+
+const REG={'#mine':mineHTML,'#talk':talkHTML,'#acct':acctHTML,'#sugg':suggHTML};
 function paintRegion(sel){
   const el=$(sel);if(!el)return;
   const ae=document.activeElement;
@@ -274,7 +358,8 @@ function status(){
 }
 function refresh(){
   if(S.builtOwner!==isOwner()&&!S.f[S.sel])buildDetail();
-  paintRegion('#acct');paintList();syncForm();paintAdd();paintSpec();paintRegions();status();
+  syncSugg();
+  paintRegion('#acct');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');status();
 }
 function select(id,scroll){
   if(!has(id)||(id===S.sel&&$('#dq')))return;
@@ -447,7 +532,10 @@ document.addEventListener('focusout',()=>setTimeout(flush,0));
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const d=t.dataset;
-  if(d.signin){if(d.open)S.wantOpen=S.sel;signIn();}
+  if(d.signin){if(d.open)S.wantOpen=S.sel;S.sg.want=!!d.sg;signIn();}
+  else if(d.sgopen)openSugg();
+  else if(t.id==='sg-cancel')closeSugg();
+  else if(d.sgdel)delSugg(t);
   else if(t.id==='addpos')openForm();
   else if(t.id==='fclose')closeForm();
   else if(t.id==='signout')signOutNow();
@@ -475,7 +563,10 @@ document.addEventListener('change',e=>{
   if(t.dataset&&t.dataset.cx!=null)S.cx[t.dataset.cx]=t.checked;
   else if(t.closest&&t.closest('#you')){S.f[S.sel]=readForm();if(t.id==='uns')$('#chg').hidden=t.checked;}
 });
-document.addEventListener('submit',e=>{if(e.target.id==='you'){e.preventDefault();savePos();}});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='you'){e.preventDefault();savePos();}
+  else if(e.target.id==='sgf'){e.preventDefault();sendSugg();}
+});
 addEventListener('hashchange',()=>select(location.hash.slice(1),true));
 
 async function connect(){
@@ -494,8 +585,8 @@ async function connect(){
   S.fb={A,F,auth,fs};S.dbState='ok';
   A.onAuthStateChanged(auth,u=>{
     const id=u?u.uid:null;
-    if(id!==S.me){S.me=id;S.editName=false;S.reply=null;S.f={};S.acctMsg='';S.ad={};S.open=id&&S.wantOpen===S.sel?S.sel:null;S.addMsg='';}
-    if(id)S.wantOpen=null;
+    if(id!==S.me){S.me=id;S.editName=false;S.reply=null;S.f={};S.acctMsg='';S.ad={};S.open=id&&S.wantOpen===S.sel?S.sel:null;S.addMsg='';S.sg.open=!!(id&&S.sg.want);S.sg.msg='';S.drafts['sg:x']='';S.drafts['sg:w']='';}
+    if(id){S.wantOpen=null;S.sg.want=false;}
     S.authUser=u;S.authReady=true;refresh();fillForm();
   });
   const fail=()=>{clearTimeout(timer);if(!S.got)S.failed='Positions couldn’t be loaded. Reload the page to try again.';refresh();};
@@ -518,7 +609,7 @@ async function connect(){
 }
 const h=location.hash.slice(1);
 if(has(h))S.sel=h;
-paintList();buildDetail();status();
+paintList();buildDetail();paintRegion('#sugg');status();
 if(has(h)&&innerWidth<900)$('#detail').scrollIntoView();
 connect();
 })();
