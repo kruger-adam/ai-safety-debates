@@ -70,4 +70,4 @@ To work without touching the real project, use the [Firebase emulators](https://
 
 ## Changing the questions
 
-The questions are the `Q` list near the top of `src/app.js`. Don’t change an existing question’s `id`: answers are stored against it, so they would disappear from the page. A new question’s `id` must use only lowercase letters, numbers and hyphens (the rules check this).
+The questions are the `Q` list near the top of `src/app.js`. Don’t change an existing question’s `id`: answers are stored against it, so they would disappear from the page. Every question uses the same five options, from “Strongly disagree” to “Strongly agree” (`A5`). Answers are stored as the option’s position, first to fifth, not its wording, so relabeling an option or rewording a question changes what everyone’s existing answer says. A new question’s `id` must use only lowercase letters, numbers and hyphens (the rules check this).
