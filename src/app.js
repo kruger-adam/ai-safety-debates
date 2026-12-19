@@ -7,7 +7,7 @@
 const CFG=window.SITE_CONFIG||{};
 
 
-const A5=['Strongly disagree','Disagree','Neither agree nor disagree','Agree','Strongly agree'];
+const A5=['Strongly disagree','Somewhat disagree','Neither agree nor disagree','Somewhat agree','Strongly agree'];
 const Q=[
 {id:'pace-pause',g:'Messaging',k:'Position',t:'Pace or pause',s:'“Pace” is better language than “pause” for the AI safety movement.',o:A5},
 {id:'si-statement',g:'Messaging',k:'Position',t:'Signing the Statement on Superintelligence',s:'Signing the Statement on Superintelligence is a good thing.',o:A5,n:'The statement calls for a prohibition on developing superintelligence until there is broad scientific consensus that it can be done safely and controllably, and strong public buy-in.',l:['Read the statement','https://superintelligence-statement.org']},
