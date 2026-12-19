@@ -11,6 +11,7 @@ const A5=['Strongly disagree','Disagree','Unsure or mixed','Agree','Strongly agr
 const Q=[
 {id:'pace-pause',g:'Messaging',k:'Position',t:'Pace or pause',s:'Which is better language for the AI safety movement: “pace” or “pause”?',o:['Pause, clearly','Lean pause','About the same','Lean pace','Pace, clearly']},
 {id:'si-statement',g:'Messaging',k:'Position',t:'Signing the Statement on Superintelligence',s:'Signing the Statement on Superintelligence is a good thing.',o:A5,n:'The statement calls for a prohibition on developing superintelligence until there is broad scientific consensus that it can be done safely and controllably, and strong public buy-in.',l:['Read the statement','https://superintelligence-statement.org']},
+{id:'lead-extinction',g:'Messaging',k:'Position',t:'Leading with extinction risk',s:'The AI safety movement should lead with extinction risk, as opposed to job loss, harm to children, scams, etc.',o:['Strongly disagree','Slightly disagree','No opinion yet','Slightly agree','Strongly agree']},
 {id:'chips',g:'Governments',k:'Position',t:'Chip exports to China',s:'The U.S. should restrict AI chip exports to China.',o:A5},
 {id:'us-pause',g:'Governments',k:'Position',t:'U.S. pauses unilaterally',s:'The U.S. should unilaterally pause frontier AI development.',o:A5},
 {id:'treaty',g:'Governments',k:'Forecast',t:'A U.S.–China treaty',s:'A U.S.–China treaty on AI is more likely than not.',o:['Very unlikely','Less likely than not','About even','More likely than not','Very likely']},
@@ -20,8 +21,12 @@ const Q=[
 {id:'public-consent',g:'Labs',k:'Position',t:'Building without public support',s:'Labs should build superintelligence if they think it’s safe, even if most of the public isn’t on board.',o:A5,r:'public-stop'},
 {id:'public-stop',g:'Labs',k:'Position',t:'Stopping when the public says no',s:'An AI company should not continue AI development, regardless of what competitors do, if the majority of the public has made clear it does not want development to continue.',o:A5,r:'public-consent'},
 {id:'anthropic-mistake',g:'Labs',k:'Look-back',t:'Was creating Anthropic a mistake',s:'At the current moment, does it look like the creation of Anthropic was a mistake?',o:['Strong no','Lean no','No leaning','Lean yes','Strong yes']},
+{id:'anthropic-better',g:'Labs',k:'Position',t:'Anthropic vs. OpenAI and Google on safety',s:'Anthropic is approaching safety meaningfully better than OpenAI and Google.',o:['Strongly disagree','Slightly disagree','No opinion yet','Slightly agree','Strongly agree'],r:'anthropic-mistake'},
+{id:'open-weights',g:'Labs',k:'Position',t:'Open or closed frontier models',s:'It’s better for models at the frontier to be open than closed.',o:['Almost certainly not','Probably not','No opinion yet','Probably','Almost certainly'],n:'Open means the model’s weights are published, so anyone can download, run and change it.'},
 {id:'alignment-research',g:'Alignment',k:'Position',t:'Is alignment research net good',s:'Alignment research is net good for the world.',o:['Clearly net bad','Probably net bad','Unsure','Probably net good','Clearly net good'],n:'This may come down to how likely you think it is that superintelligence is inherently too risky to pursue.',r:'alignment-difficulty'},
-{id:'alignment-difficulty',g:'Alignment',k:'Forecast',t:'How hard alignment will be',s:'How hard is alignment likely to be?',o:['Relatively easy','Somewhat easy','Unsure','Somewhat hard','Very hard'],r:'alignment-research'}
+{id:'alignment-difficulty',g:'Alignment',k:'Forecast',t:'How hard alignment will be',s:'How hard is alignment likely to be?',o:['Relatively easy','Somewhat easy','Unsure','Somewhat hard','Very hard'],r:'alignment-research'},
+{id:'ai-does-alignment',g:'Alignment',k:'Forecast',t:'AI doing the alignment work',s:'AI systems can do most of the alignment work needed for superintelligence.',o:['Highly unlikely','Somewhat unlikely','No opinion yet','Somewhat likely','Highly likely'],r:'alignment-difficulty'},
+{id:'detect-deception',g:'Alignment',k:'Forecast',t:'Knowing smarter AI isn’t deceiving us',s:'We’ll find a way to be sure that smarter-than-human AIs aren’t deceiving us.',o:['Highly unlikely','Somewhat unlikely','No opinion yet','Somewhat likely','Highly likely']}
 ];
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
@@ -590,7 +595,7 @@ async function connect(){
     S.authUser=u;S.authReady=true;refresh();fillForm();
   });
   const fail=()=>{clearTimeout(timer);if(!S.got)S.failed='Positions couldn’t be loaded. Reload the page to try again.';refresh();};
-  // One document per question plus two small ones: about 15 reads per visit, however many people take part.
+  // One document per question plus two small ones: about 20 reads per visit, however many people take part.
   F.onSnapshot(F.collection(fs,'q'),snap=>{
     const next={};for(const d of snap.docs)next[d.id]=d.data({serverTimestamps:'estimate'});
     S.qdocs=next;S.gotQ=true;if(!snap.metadata.fromCache)S.liveQ=true;

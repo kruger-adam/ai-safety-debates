@@ -1,6 +1,6 @@
 # AI safety’s open questions
 
-Where I stand on AI safety’s open questions, and where you do. My current leaning on 13 questions from a conference, where on each one at least one person I talked with leaned differently than me. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to.
+Where I stand on AI safety’s open questions, and where you do. My current leaning on 18 questions: 13 from a conference, where on each one at least one person I talked with leaned differently than me, and 5 added since. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to.
 
 **Live:** https://ai-safety-debates.vercel.app
 
@@ -23,7 +23,7 @@ Where I stand on AI safety’s open questions, and where you do. My current lean
 - **Database and sign-in:** Firebase (Firestore and Google sign-in), on the free Spark plan
 - **Hosting:** Vercel, deployed automatically from `main`
 
-Each question is one Firestore document, so a visit costs about 15 reads however many people take part. The free plan allows 50,000 reads a day.
+Each question is one Firestore document, so a visit costs about 20 reads however many people take part. The free plan allows 50,000 reads a day.
 
 ## Security
 
