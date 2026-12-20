@@ -26,7 +26,7 @@ const Q=[
 {id:'alignment-research',g:'Alignment',k:'Position',t:'Is alignment research net good',s:'Alignment research is net good for the world.',o:A5,n:'This may come down to how likely you think it is that superintelligence is inherently too risky to pursue.',r:'alignment-difficulty'},
 {id:'alignment-difficulty',g:'Alignment',k:'Forecast',t:'How hard alignment will be',s:'Alignment is likely to be hard.',o:A5,r:'alignment-research'},
 {id:'ai-does-alignment',g:'Alignment',k:'Forecast',t:'AI doing the alignment work',s:'AI systems can do most of the alignment work needed for superintelligence.',o:A5,r:'alignment-difficulty'},
-{id:'detect-deception',g:'Alignment',k:'Forecast',t:'Knowing smarter AI can’t deceive us',s:'We’ll likely find a way to be sure that smarter-than-human AIs can’t deceive us.',o:A5}
+{id:'detect-deception',g:'Alignment',k:'Forecast',t:'Knowing smarter AI won’t deceive us',s:'We’ll likely find a way to be sure that smarter-than-human AIs won’t deceive us.',o:A5}
 ];
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
