@@ -11,6 +11,7 @@ Where I stand on AI safety’s open questions, and where you do. My current lean
 - On each question, the form for adding a position stays folded behind an “Add your position” button, so readers go straight from my view to everyone’s reasoning.
 - Each question shows my view, how everyone else splits across the five options, each person’s reasoning and what would change their mind, replies under each position, and a list of “possible roots of disagreement” collected from replies people flag.
 - Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).
+- Instead of saying what would change their mind, people can tick “I’m not sure what would change my mind, but I’m open to hearing arguments.” Others can then suggest what might change that person’s mind.
 - People can change or remove their own positions and replies at any time. The page owner can also remove any reply.
 - Signed-in visitors can suggest a question to add, from the bottom of the page (the end of the question list links there). Only they and the page owner can see a suggestion. The owner sees every suggestion there, with a count at the end of the list, and can remove them; each person can keep up to 20.
 - New positions and replies appear live for everyone viewing the page.

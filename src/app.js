@@ -30,7 +30,7 @@ const Q=[
 ];
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -47,7 +47,7 @@ let ptr=false,timer=0;
 // Keeps answers for known questions only, with the same length limits as the database rules.
 function cleanAnswers(a){
   const out={};
-  if(a&&typeof a==='object')for(const q of Q){const v=a[q.id];if(v&&typeof v==='object'&&Number.isInteger(v.s)&&v.s>=0&&v.s<5)out[q.id]={s:v.s,w:str(v.w,1500).trim(),c:str(v.c,1000).trim(),t:num(v.t)};}
+  if(a&&typeof a==='object')for(const q of Q){const v=a[q.id];if(v&&typeof v==='object'&&Number.isInteger(v.s)&&v.s>=0&&v.s<5)out[q.id]={s:v.s,w:str(v.w,1500).trim(),c:str(v.c,1000).trim(),u:v.u===true,t:num(v.t)};}
   return out;
 }
 function isOwner(){return !!(S.me&&S.owner===S.me);}
@@ -109,6 +109,7 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <textarea id="why" rows="4" maxlength="1500"></textarea>
 <label class="fl" for="chg">What would change ${o?'my':'your'} mind?</label>
 <textarea id="chg" rows="2" maxlength="1000"></textarea>
+<label class="ck"><input type="checkbox" id="uns"> <span>I’m not sure what would change my mind, but I’m open to hearing arguments.</span></label>
 <div class="act"><button class="btn" id="save" type="submit">Save</button><button class="btn alt" id="clr" type="button" hidden>Remove</button><button class="linkbtn" id="fclose" type="button">Cancel</button><span id="fmsg" role="status"></span></div>
 <p class="small" id="fnote" hidden></p>
 </form>
@@ -135,12 +136,15 @@ function composer(key,label,ph){
   const id=safe(key);
   return `<div class="comp"><label class="fl" for="t-${id}">${label}</label><textarea id="t-${id}" data-draft="${esc(key)}" rows="3" maxlength="2000" placeholder="${esc(ph)}">${esc(S.drafts[key]||'')}</textarea><label class="ck"><input type="checkbox" id="c-${id}" data-cx="${esc(key)}"${S.cx[key]?' checked':''}> This names a possible root of the disagreement</label><div class="act"><button class="btn" type="button" id="pb-${id}" data-post="${esc(key)}">Post</button>${key[0]==='r'?`<button class="btn alt" type="button" id="x-${id}" data-cancel="1">Cancel</button>`:''}<span class="cmsg" role="status" id="cm-${id}"></span></div></div>`;
 }
+const OPEN='Not sure, but open to hearing arguments.';
+function sugBtn(u){return canPost()&&u!==S.me&&S.reply!==u?`<button type="button" class="linkbtn" id="sg-${safe(u)}" data-suggest="${esc(u)}">Suggest something</button>`:'';}
 function threadHTML(u,q){
   const ms=S.msgs.filter(m=>m.q===q.id&&m.to===u).sort((a,b)=>a.t-b.t),own=ownerId(),o=isOwner();
   let h=ms.length?`<div class="thread">${ms.map(msgHTML).join('')}</div>`:'';
   if(canPost()){
-    const label=u===own&&!o?'Reply to my view':u===S.me?'Add to your thread':`Reply to ${esc(nm(u))}`;
-    h+=S.reply===u?`<div class="thread">${composer('r:'+q.id+':'+u,label,'What do you see differently, and why?')}</div>`:`<button type="button" class="linkbtn" id="rb-${safe(u)}" data-reply="${esc(u)}">${label}</button>`;
+    const sg=S.sug&&S.reply===u;
+    const label=sg?(u===own&&!o?'Suggest what might change my mind':`Suggest what might change ${esc(nm(u))}’s mind`):u===own&&!o?'Reply to my view':u===S.me?'Add to your thread':`Reply to ${esc(nm(u))}`;
+    h+=S.reply===u?`<div class="thread">${composer('r:'+q.id+':'+u,label,sg?'A fact, event or argument that might move them':'What do you see differently, and why?')}</div>`:`<button type="button" class="linkbtn" id="rb-${safe(u)}" data-reply="${esc(u)}">${label}</button>`;
   }
   return h;
 }
@@ -151,13 +155,13 @@ function mineHTML(){
     const tx=S.got?(isOwner()?'Use “Set my view” below and it will show here.':'I haven’t recorded my view on this one yet.'):'';
     return `<div class="mine"><p class="lab">My view</p><p class="st">${st}</p>${tx?`<p class="tx">${tx}</p>`:''}</div>`;
   }
-  return `<div class="mine" id="p-${safe(own)}"><p class="lab">My view${a.t?' · updated '+when(a.t):''}</p><p class="st">${q.o[a.s]}</p>${a.w?`<p class="tx">${esc(a.w)}</p>`:''}${a.c?`<h4>What would change my mind</h4><p class="tx">${esc(a.c)}</p>`:''}</div>${threadHTML(own,q)}`;
+  return `<div class="mine" id="p-${safe(own)}"><p class="lab">My view${a.t?' · updated '+when(a.t):''}</p><p class="st">${q.o[a.s]}</p>${a.w?`<p class="tx">${esc(a.w)}</p>`:''}${a.u?`<h4>What would change my mind</h4><p class="tx">${OPEN}</p>${sugBtn(own)}`:a.c?`<h4>What would change my mind</h4><p class="tx">${esc(a.c)}</p>`:''}</div>${threadHTML(own,q)}`;
 }
 function cardHTML(u,q){
   const a=S.people[u].a[q.id],ms=stance(ownerId(),q.id),dt=dated(a);
   let dist='';
   if(ms!=null){const d=Math.abs(a.s-ms);dist=d===0?'Same as my view':d===4?'Opposite of my view':`${d} ${d===1?'step':'steps'} from my view`;}
-  return `<article class="card" id="p-${safe(u)}"><div class="who"><b>${esc(nm(u))}</b><span class="pill">${q.o[a.s]}</span>${dist?`<span class="dist">${dist}</span>`:''}${dt?`<span class="dist">${dt}</span>`:''}</div>${a.w?`<p class="tx">${esc(a.w)}</p>`:'<p class="tx mut">No reasoning added.</p>'}${a.c?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${esc(a.c)}</p>`:''}${threadHTML(u,q)}</article>`;
+  return `<article class="card" id="p-${safe(u)}"><div class="who"><b>${esc(nm(u))}</b><span class="pill">${q.o[a.s]}</span>${dist?`<span class="dist">${dist}</span>`:''}${dt?`<span class="dist">${dt}</span>`:''}</div>${a.w?`<p class="tx">${esc(a.w)}</p>`:'<p class="tx mut">No reasoning added.</p>'}${a.u?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${OPEN}</p>${sugBtn(u)}`:a.c?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${esc(a.c)}</p>`:''}${threadHTML(u,q)}</article>`;
 }
 function talkHTML(){
   if(!S.got)return `<p class="mut">${S.dbState==='none'||S.failed?'':'Loading discussion…'}</p>`;
@@ -295,13 +299,13 @@ function paintAcct(focusId){
   if(focusId){const n=document.getElementById(focusId);if(n)n.focus({preventScroll:true});}
 }
 
-function readForm(){const r=document.querySelector('#you input[name=st]:checked');return {s:r?+r.value:null,w:$('#why').value,c:$('#chg').value};}
+function readForm(){const r=document.querySelector('#you input[name=st]:checked');return {s:r?+r.value:null,w:$('#why').value,c:$('#chg').value,u:$('#uns').checked};}
 function saved(){const p=S.me&&S.people[S.me];return p?p.a[S.sel]:null;}
 function fillForm(){
   if(!$('#you'))return;
-  const sv=saved(),v=S.f[S.sel]||(sv?{s:sv.s,w:sv.w,c:sv.c}:{s:null,w:'',c:''});
+  const sv=saved(),v=S.f[S.sel]||(sv?{s:sv.s,w:sv.w,c:sv.c,u:sv.u}:{s:null,w:'',c:'',u:false});
   for(let j=0;j<5;j++){const r=document.getElementById('st'+j);if(r)r.checked=v.s===j;}
-  $('#why').value=v.w;$('#chg').value=v.c;
+  $('#why').value=v.w;$('#chg').value=v.c;$('#uns').checked=!!v.u;$('#chg').hidden=!!v.u;
   setFormState();
 }
 function syncForm(){
@@ -364,7 +368,7 @@ function refresh(){
 }
 function select(id,scroll){
   if(!has(id)||(id===S.sel&&$('#dq')))return;
-  S.sel=id;S.reply=null;S.open=null;S.addMsg='';paintList();buildDetail();
+  S.sel=id;S.reply=null;S.sug=false;S.open=null;S.addMsg='';paintList();buildDetail();
   if(!scroll)return;
   const d=$('#detail'),r=d.getBoundingClientRect();
   if(innerWidth<900||r.top<0)d.scrollIntoView({behavior:reduce?'auto':'smooth'});
@@ -388,7 +392,7 @@ function rebuild(){
     const a=d.a&&typeof d.a==='object'?d.a:{};
     for(const u of Object.keys(a)){
       const v=a[u];
-      if(v&&typeof v==='object'&&Number.isInteger(v.s)&&v.s>=0&&v.s<5)P(u).a[qid]={s:v.s,w:str(v.w,1500),c:str(v.c,1000),t:millis(v.t),f:millis(v.f)};
+      if(v&&typeof v==='object'&&Number.isInteger(v.s)&&v.s>=0&&v.s<5)P(u).a[qid]={s:v.s,w:str(v.w,1500),c:str(v.c,1000),u:v.u===true,t:millis(v.t),f:millis(v.f)};
     }
     const r=d.r&&typeof d.r==='object'?d.r:{};
     for(const u of Object.keys(r)){
@@ -420,12 +424,12 @@ async function savePos(){
   const qid=S.sel,v=readForm(),msg=$('#fmsg');
   if(!canPost())return;
   if(v.s==null){msg.textContent='Pick a position first.';return;}
-  const w=v.w.trim().slice(0,1500),c=v.c.trim().slice(0,1000),sv=saved();
-  if(sv&&sv.s===v.s&&sv.w===w&&sv.c===c){closeForm('No changes to save.');return;}
+  const u=!!v.u,w=v.w.trim().slice(0,1500),c=u?'':v.c.trim().slice(0,1000),sv=saved();
+  if(sv&&sv.s===v.s&&sv.w===w&&sv.c===c&&!!sv.u===u){closeForm('No changes to save.');return;}
   const b=$('#save');b.disabled=true;msg.textContent='Saving…';
   const {F}=S.fb;
   // First save also records when it was first posted; later saves leave that date alone.
-  const entry={s:v.s,w,c,u:false,t:F.serverTimestamp()};
+  const entry={s:v.s,w,c,u,t:F.serverTimestamp()};
   if(!sv)entry.f=F.serverTimestamp();
   try{
     await F.setDoc(qref(qid),{a:{[S.me]:entry}},{merge:true});
@@ -471,7 +475,7 @@ async function post(b){
   try{
     await F.setDoc(qref(qid),{r:{[S.me]:{[rid]:{to,x:x.slice(0,2000),k:!!S.cx[key],t:F.serverTimestamp()}}},last:rid},{merge:true});
     S.drafts[key]='';S.cx[key]=false;
-    if(to!==null&&S.reply===to)S.reply=null;
+    if(to!==null&&S.reply===to){S.reply=null;S.sug=false;}
     const a=document.activeElement;if(a&&a.closest&&a.closest('#talk,#mine'))a.blur();
     paintRegions();
   }catch(e){if(b.isConnected)b.disabled=false;if(cm&&cm.isConnected)cm.textContent=errText(e);}
@@ -495,7 +499,7 @@ async function doImport(){
   if(!ids.length){S.acctMsg='No answers found in that text.';paintAcct();return;}
   const {F,fs}=S.fb,batch=F.writeBatch(fs),p=S.people[S.me]||{a:{}};
   for(const k of ids){
-    const v={s:c[k].s,w:c[k].w,c:c[k].c,u:false,t:F.serverTimestamp()};
+    const v={s:c[k].s,w:c[k].w,c:c[k].u?'':c[k].c,u:c[k].u,t:F.serverTimestamp()};
     if(!p.a[k])v.f=F.serverTimestamp();
     batch.set(qref(k),{a:{[S.me]:v}},{merge:true});
   }
@@ -546,8 +550,8 @@ document.addEventListener('click',e=>{
   else if(t.id==='imp-go')doImport();
   else if(d.go!=null)jump('p-'+safe(d.go));
   else if(d.jump)jump(d.jump);
-  else if(d.reply!=null){S.reply=d.reply;paintRegions();const ta=document.getElementById('t-'+safe('r:'+S.sel+':'+S.reply));if(ta)ta.focus();}
-  else if(d.cancel){S.reply=null;paintRegions();}
+  else if(d.reply!=null||d.suggest!=null){S.reply=d.reply!=null?d.reply:d.suggest;S.sug=d.suggest!=null;paintRegions();const ta=document.getElementById('t-'+safe('r:'+S.sel+':'+S.reply));if(ta)ta.focus();}
+  else if(d.cancel){S.reply=null;S.sug=false;paintRegions();}
   else if(d.post)post(t);
   else if(d.del)delMsg(t);
   else if(t.id==='clr')clearPos(t);
@@ -562,7 +566,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset&&t.dataset.cx!=null)S.cx[t.dataset.cx]=t.checked;
-  else if(t.closest&&t.closest('#you'))S.f[S.sel]=readForm();
+  else if(t.closest&&t.closest('#you')){S.f[S.sel]=readForm();if(t.id==='uns')$('#chg').hidden=t.checked;}
 });
 document.addEventListener('submit',e=>{
   if(e.target.id==='you'){e.preventDefault();savePos();}
