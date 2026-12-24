@@ -30,7 +30,7 @@ const Q=[
 ];
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,seen:null,sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,seen:null,sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -222,11 +222,11 @@ function paintSpec(){
 function msgHTML(m){
   const q=QI[m.q],s=stance(m.by,m.q),own=ownerId();
   const del=S.live&&S.me&&(m.by===S.me||isOwner());
-  return `<div class="msg" id="m-${safe(m.by)}-${safe(m.id)}"><p class="meta"><b>${esc(nm(m.by))}</b>${m.by===own?'<span class="au">author</span>':''}${s!=null?`<span class="pill">${q.o[s]}</span>`:''}<span>${when(m.t)}</span>${m.k==='c'?'<span class="crux">Possible root</span>':''}${news().includes(m)?'<span class="new">New</span>':''}</p><p class="tx">${esc(m.x)}</p>${del?`<button type="button" class="linkbtn sm" id="d-${safe(m.by)}-${safe(m.id)}" data-del="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button>`:''}</div>`;
+  return `<div class="msg" id="m-${safe(m.by)}-${safe(m.id)}"><p class="meta"><b>${esc(nm(m.by))}</b>${m.by===own?'<span class="au">author</span>':''}${s!=null?`<span class="pill">${q.o[s]}</span>`:''}<span>${when(m.t)}</span>${news().includes(m)?'<span class="new">New</span>':''}</p><p class="tx">${esc(m.x)}</p>${del?`<button type="button" class="linkbtn sm" id="d-${safe(m.by)}-${safe(m.id)}" data-del="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button>`:''}</div>`;
 }
 function composer(key,label,ph){
   const id=safe(key);
-  return `<div class="comp"><label class="fl" for="t-${id}">${label}</label><textarea id="t-${id}" data-draft="${esc(key)}" rows="3" maxlength="2000" placeholder="${esc(ph)}">${esc(S.drafts[key]||'')}</textarea><label class="ck"><input type="checkbox" id="c-${id}" data-cx="${esc(key)}"${S.cx[key]?' checked':''}> This names a possible root of the disagreement</label><div class="act"><button class="btn" type="button" id="pb-${id}" data-post="${esc(key)}">Post</button>${key[0]==='r'?`<button class="btn alt" type="button" id="x-${id}" data-cancel="1">Cancel</button>`:''}<span class="cmsg" role="status" id="cm-${id}"></span></div></div>`;
+  return `<div class="comp"><label class="fl" for="t-${id}">${label}</label><textarea id="t-${id}" data-draft="${esc(key)}" rows="3" maxlength="2000" placeholder="${esc(ph)}">${esc(S.drafts[key]||'')}</textarea><div class="act"><button class="btn" type="button" id="pb-${id}" data-post="${esc(key)}">Post</button>${key[0]==='r'?`<button class="btn alt" type="button" id="x-${id}" data-cancel="1">Cancel</button>`:''}<span class="cmsg" role="status" id="cm-${id}"></span></div></div>`;
 }
 const OPEN='Not sure, but open to hearing arguments.';
 function sugBtn(u){return canPost()&&u!==S.me&&S.reply!==u?`<button type="button" class="linkbtn" id="sg-${safe(u)}" data-suggest="${esc(u)}">Suggest something</button>`:'';}
@@ -259,11 +259,8 @@ function talkHTML(){
   if(!S.got)return `<p class="mut">${S.dbState==='none'||S.failed?'':'Loading discussion…'}</p>`;
   const q=QI[S.sel],own=ownerId(),qm=S.msgs.filter(m=>m.q===q.id);
   const holders=Object.keys(S.people).filter(u=>S.people[u].a[q.id]);
-  const roots=qm.filter(m=>m.k==='c').sort((a,b)=>a.t-b.t);
-  let h='<h3>Possible roots of disagreement</h3>';
-  h+=roots.length?`<div class="roots"><ul>${roots.map(m=>`<li><b>${esc(nm(m.by))}:</b> ${esc(clip(m.x,240))} <button type="button" class="linkbtn sm" data-jump="m-${safe(m.by)}-${safe(m.id)}">See in thread</button></li>`).join('')}</ul></div>`:'<p class="mut">None named yet. When a reply says what a disagreement comes down to, tick “possible root” and it is collected here.</p>';
   const others=holders.filter(u=>u!==own).sort((a,b)=>act(b,q.id)-act(a,q.id));
-  h+='<h3>Everyone’s reasoning</h3>';
+  let h='<h3>Everyone’s reasoning</h3>';
   h+=others.length?others.map(u=>cardHTML(u,q)).join(''):'<p class="mut">No one else has added a position here yet.</p>';
   const gen=qm.filter(m=>!m.to||!holders.includes(m.to)).sort((a,b)=>a.t-b.t);
   h+='<h3>General discussion</h3>'+gen.map(msgHTML).join('');
@@ -494,7 +491,7 @@ function rebuild(){
         const m=mine[id];
         if(!m||typeof m!=='object'||typeof m.x!=='string'||!m.x)continue;
         P(u);
-        msgs.push({id,by:u,q:qid,to:typeof m.to==='string'?m.to:null,x:m.x.slice(0,2000),k:m.k===true?'c':'',t:millis(m.t)});
+        msgs.push({id,by:u,q:qid,to:typeof m.to==='string'?m.to:null,x:m.x.slice(0,2000),t:millis(m.t)});
       }
     }
   }
@@ -572,10 +569,11 @@ async function post(b){
   const parts=key.split(':'),qid=parts[1],to=parts[0]==='r'?parts.slice(2).join(':'):null;
   if(S.msgs.filter(m=>m.q===qid&&m.by===S.me).length>=MAX_REPLIES){if(cm)cm.textContent=`You’ve reached the limit of ${MAX_REPLIES} replies on this question. You can remove an older one to post more.`;return;}
   const {F}=S.fb,rid=newId();
+  // k marked a “possible root of disagreement”, since removed. The rules still require it, so it's always false.
   b.disabled=true;if(cm)cm.textContent='Posting…';
   try{
-    await F.setDoc(qref(qid),{r:{[S.me]:{[rid]:{to,x:x.slice(0,2000),k:!!S.cx[key],t:F.serverTimestamp()}}},last:rid},{merge:true});
-    S.drafts[key]='';S.cx[key]=false;
+    await F.setDoc(qref(qid),{r:{[S.me]:{[rid]:{to,x:x.slice(0,2000),k:false,t:F.serverTimestamp()}}},last:rid},{merge:true});
+    S.drafts[key]='';
     if(to!==null&&S.reply===to){S.reply=null;S.sug=false;}
     const a=document.activeElement;if(a&&a.closest&&a.closest('#talk,#mine'))a.blur();
     paintRegions();
@@ -669,8 +667,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.dataset&&t.dataset.cx!=null)S.cx[t.dataset.cx]=t.checked;
-  else if(t.closest&&t.closest('#you')){S.f[S.sel]=readForm();if(t.id==='uns')$('#chg').hidden=t.checked;paintChange();}
+  if(t.closest&&t.closest('#you')){S.f[S.sel]=readForm();if(t.id==='uns')$('#chg').hidden=t.checked;paintChange();}
 });
 document.addEventListener('submit',e=>{
   if(e.target.id==='you'){e.preventDefault();savePos();}
