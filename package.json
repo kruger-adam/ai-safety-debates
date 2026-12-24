@@ -7,7 +7,8 @@
     "dev": "node build.mjs && node dev-server.mjs"
   },
   "dependencies": {
-    "firebase": "13.5.1"
+    "firebase": "13.5.1",
+    "firebase-admin": "14.7.0"
   },
   "engines": {
     "node": "24.x"

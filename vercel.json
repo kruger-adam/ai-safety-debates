@@ -3,6 +3,8 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": { "api/send-replies.js": { "maxDuration": 60 } },
+  "crons": [{ "path": "/api/send-replies", "schedule": "0 16 * * *" }],
   "headers": [
     {
       "source": "/(.*)",

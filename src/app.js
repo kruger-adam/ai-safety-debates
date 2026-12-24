@@ -2,35 +2,12 @@
 // Positions and replies are stored in Cloud Firestore and people sign in with Google (Firebase).
 // config.js (written by build.mjs) holds the Firebase web settings. They are public by design:
 // firestore.rules controls who can change what.
-(()=>{
-'use strict';
+import {Q} from './questions.js';
+import {repliesIn,forYou,replyKey as mkey} from './replies.js';
 const CFG=window.SITE_CONFIG||{};
-
-
-const A5=['Strongly disagree','Somewhat disagree','Neither agree nor disagree','Somewhat agree','Strongly agree'];
-const Q=[
-{id:'pace-pause',g:'Messaging',k:'Position',t:'Pace or pause',s:'“Pace” is better language than “pause” for the AI safety movement.',o:A5},
-{id:'si-statement',g:'Messaging',k:'Position',t:'Signing the Statement on Superintelligence',s:'Signing the Statement on Superintelligence is a good thing.',o:A5,n:'The statement calls for a prohibition on developing superintelligence until there is broad scientific consensus that it can be done safely and controllably, and strong public buy-in.',l:['Read the statement','https://superintelligence-statement.org']},
-{id:'lead-extinction',g:'Messaging',k:'Position',t:'Leading with extinction risk',s:'The AI safety movement should lead with extinction risk, as opposed to job loss, harm to children, scams, etc.',o:A5},
-{id:'chips',g:'Governments',k:'Position',t:'Chip exports to China',s:'The U.S. should restrict AI chip exports to China.',o:A5},
-{id:'us-pause',g:'Governments',k:'Position',t:'U.S. pauses unilaterally',s:'The U.S. should unilaterally pause frontier AI development.',o:A5},
-{id:'treaty',g:'Governments',k:'Forecast',t:'A U.S.–China treaty',s:'A U.S.–China treaty on AI is more likely than not.',o:A5},
-{id:'who-leads',g:'Governments',k:'Position',t:'Companies or government in the lead',s:'It’s better for frontier AI development to be led by government than by private companies.',o:A5},
-{id:'lab-pause',g:'Labs',k:'Position',t:'One lab pauses unilaterally',s:'An individual frontier U.S. lab should unilaterally pause.',o:A5},
-{id:'quit-labs',g:'Labs',k:'Position',t:'Quitting frontier labs',s:'People at frontier labs should quit, whatever their role.',o:A5,n:'Put another way: are there any net-positive roles at frontier labs right now?'},
-{id:'public-consent',g:'Labs',k:'Position',t:'Building without public support',s:'Labs should build superintelligence if they think it’s safe, even if most of the public isn’t on board.',o:A5,r:'public-stop'},
-{id:'public-stop',g:'Labs',k:'Position',t:'Stopping when the public says no',s:'An AI company should not continue AI development, regardless of what competitors do, if the majority of the public has made clear it does not want development to continue.',o:A5,r:'public-consent'},
-{id:'anthropic-mistake',g:'Labs',k:'Look-back',t:'Was creating Anthropic a mistake',s:'At the current moment, it looks like the creation of Anthropic was a mistake.',o:A5},
-{id:'anthropic-better',g:'Labs',k:'Position',t:'Anthropic vs. OpenAI and Google on safety',s:'Anthropic is approaching safety meaningfully better than OpenAI and Google.',o:A5,r:'anthropic-mistake'},
-{id:'open-weights',g:'Labs',k:'Position',t:'Open or closed frontier models',s:'It’s better for models at the frontier to be open than closed.',o:A5,n:'Open means the model’s weights are published, so anyone can download, run and change it.'},
-{id:'alignment-research',g:'Alignment',k:'Position',t:'Is alignment research net good',s:'Alignment research is net good for the world.',o:A5,n:'This may come down to how likely you think it is that superintelligence is inherently too risky to pursue.',r:'alignment-difficulty'},
-{id:'alignment-difficulty',g:'Alignment',k:'Forecast',t:'How hard alignment will be',s:'Alignment is likely to be hard.',o:A5,r:'alignment-research'},
-{id:'ai-does-alignment',g:'Alignment',k:'Forecast',t:'AI doing the alignment work',s:'AI systems can do most of the alignment work needed for superintelligence.',o:A5,r:'alignment-difficulty'},
-{id:'detect-deception',g:'Alignment',k:'Forecast',t:'Knowing smarter AI won’t deceive us',s:'We’ll likely find a way to be sure that smarter-than-human AIs won’t deceive us.',o:A5}
-];
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,seen:null,sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -71,51 +48,84 @@ function dated(a){
 function act(u,qid){let t=S.people[u].a[qid].t;for(const m of S.msgs)if(m.q===qid&&m.to===u&&m.t>t)t=m.t;return t;}
 
 // ---- New replies to you ----
-// A reply is for you if it's under your position, or if it's the position's author writing back in a thread
-// you had already posted in. It stops being new once you open it from the list, mark all as read, or post in
-// that thread after it. What you've read is kept in this browser only, so another device keeps its own count.
-function seen(){
-  if(S.seen&&S.seen.u===S.me)return S.seen;
+// Which replies count is decided in replies.js, which the daily email uses too. What you've read, and whether you
+// want emails, is kept in u/{uid}, which only you (and the email job) can read. If that can't be loaded, what
+// you've read is kept in this browser instead.
+function localRead(){
   let v=null;
   try{v=JSON.parse(localStorage.getItem('seen:'+S.me));}catch(_){}
-  return S.seen={u:S.me,all:num(v&&v.all),ids:new Set(v&&Array.isArray(v.ids)?v.ids:[])};
+  return v?{all:num(v.all),ids:Array.isArray(v.ids)?v.ids:[]}:null;
 }
-function saveSeen(){
-  const v=S.seen;
-  try{localStorage.setItem('seen:'+v.u,JSON.stringify({all:v.all,ids:[...v.ids]}));}catch(_){}// storage off: lasts until reload
+function syncAcc(){
+  const g=S.acc,want=S.fb?S.me:null;
+  if(g.u===want)return;
+  if(g.unsub)g.unsub();
+  const a=S.acc={u:want,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null};
+  if(!want)return;
+  const {F,fs}=S.fb;
+  a.unsub=F.onSnapshot(F.doc(fs,'u',want),d=>{
+    if(S.acc!==a||(!d.exists()&&d.metadata.fromCache))return;
+    const v=d.data()||{},first=!a.saved;
+    a.all=num(v.all);a.ids=new Set(Array.isArray(v.ids)?v.ids:[]);a.off=v.off===true;
+    a.ready=a.saved=true;
+    // Bring over what this browser remembered before read replies were saved to the account.
+    const old=first&&localRead();
+    if(old){a.all=Math.max(a.all,old.all);for(const k of old.ids)a.ids.add(k);saveRead(true);}
+    refresh();
+  },()=>{
+    if(S.acc!==a)return;
+    const old=localRead()||{all:0,ids:[]};
+    a.all=old.all;a.ids=new Set(old.ids);a.ready=true;a.saved=false;refresh();
+  });
 }
-const mkey=m=>m.by+'/'+m.id;
-function news(){
-  if(!S.me||!S.got)return [];
-  const v=seen(),first={},last={},th=m=>m.q+'/'+m.to;
-  for(const m of S.msgs)if(m.by===S.me&&m.to){const k=th(m);first[k]=Math.min(first[k]||Infinity,m.t);last[k]=Math.max(last[k]||0,m.t);}
-  return S.msgs.filter(m=>{
-    if(!m.to||m.by===S.me||m.t<=v.all||v.ids.has(mkey(m)))return false;
-    const k=th(m);
-    return (m.to===S.me||(m.by===m.to&&first[k]<m.t))&&!(last[k]>m.t);
-  }).sort((a,b)=>b.t-a.t);
+function saveRead(moving){
+  const a=S.acc,{F,fs}=S.fb;
+  // Forget replies that "mark all as read" already covers or that are gone, so the list stays short.
+  if(S.live){const t={};for(const m of S.msgs)t[mkey(m)]=m.t;a.ids=new Set([...a.ids].filter(k=>t[k]>a.all).sort((x,y)=>t[y]-t[x]).slice(0,400));}
+  const v={all:a.all,ids:[...a.ids].slice(0,400)};
+  const local=()=>{try{localStorage.setItem('seen:'+a.u,JSON.stringify(v));}catch(_){}};// storage off: lasts until reload
+  if(!a.saved){local();return;}
+  F.setDoc(F.doc(fs,'u',a.u),v,{merge:true}).then(()=>{if(moving)try{localStorage.removeItem('seen:'+a.u);}catch(_){}},()=>{if(!moving)local();});
 }
+async function setMail(on){
+  const a=S.acc,{F,fs}=S.fb;
+  S.acctMsg='';
+  try{await F.setDoc(F.doc(fs,'u',a.u),{off:!on},{merge:true});S.acctMsg=on?'Reply emails are on.':'Reply emails are off.';}
+  catch(e){S.acctMsg=errText(e);}
+  paintAcct('mailon');
+}
+function news(){return S.me&&S.got&&S.acc.ready?forYou(S.msgs,S.me,S.acc):[];}
 function newsHTML(){
   const n=news();if(!n.length)return '';
   return `<div class="news"><h2>${n.length} new ${n.length===1?'reply':'replies'} to you</h2><ul>${n.slice(0,5).map(m=>`<li><button type="button" class="linkbtn sm" id="n-${safe(m.by)}-${safe(m.id)}" data-news="${esc(m.id)}" data-by="${esc(m.by)}">${esc(nm(m.by))} on “${QI[m.q].t}”</button><span class="small">${esc(clip(m.x,90))}</span></li>`).join('')}</ul>${n.length>5?`<p class="small">And ${n.length-5} more</p>`:''}<button type="button" class="linkbtn sm" id="n-all">Mark all as read</button></div>`;
 }
-function openNews(d){
-  const m=S.msgs.find(x=>x.id===d.news&&x.by===d.by);if(!m)return;
-  seen().ids.add(mkey(m));saveSeen();
+function openReply(m){
+  if(news().includes(m)){S.acc.ids.add(mkey(m));saveRead();}
   const a=document.activeElement;if(a)a.blur();
   if(m.q!==S.sel){select(m.q);location.hash=m.q;}
   refresh();
   const id='m-'+safe(m.by)+'-'+safe(m.id),el=document.getElementById(id);
-  if(el){el.tabIndex=-1;el.focus({preventScroll:true});}
+  if(el)el.focus({preventScroll:true});
   jump(id);
 }
 function readAll(){
-  const v=seen();
-  for(const m of news())v.all=Math.max(v.all,m.t);
-  saveSeen();refresh();
+  const a=S.acc;
+  for(const m of news())a.all=Math.max(a.all,m.t);
+  saveRead();refresh();
 }
-// Marked as read in another tab.
-addEventListener('storage',e=>{if(S.me&&(e.key===null||e.key==='seen:'+S.me)){S.seen=null;refresh();}});
+// Links in emails look like #question/author/reply. They open that reply once everything needed has loaded.
+function readHash(){
+  const [q,by,id]=location.hash.slice(1).split('/');
+  S.goto=has(q)&&by&&id?{q,by,id}:null;
+  return q;
+}
+function followLink(){
+  const g=S.goto;
+  if(!g||!S.live||!S.authReady||(S.me&&!S.acc.ready))return;
+  S.goto=null;
+  const m=S.msgs.find(x=>x.q===g.q&&x.by===g.by&&x.id===g.id);
+  if(m)openReply(m);
+}
 
 // ---- Changes of view ----
 // When someone picks a different stance, the old one is kept with its date, what changed their mind and the reply they credit.
@@ -191,7 +201,7 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <div class="addbar" id="addbar" hidden></div>
 <form class="you" id="you" novalidate hidden>
 <h3 id="yh">${o?'Set my view':'Where do you stand?'}</h3>
-<p class="small">${o?'Visitors see this as “My view” at the top of the question.':'Your display name and answer are public.'}</p>
+<p class="small">${o?'Visitors see this as “My view” at the top of the question.':'Your display name and answer are public. If someone replies, you’ll get an email unless you turn that off at the top of the page.'}</p>
 <div class="opts" role="radiogroup" aria-labelledby="yh">${q.o.map((x,j)=>`<input type="radio" name="st" id="st${j}" value="${j}"><label for="st${j}">${x}</label>`).join('')}</div>
 <div id="cbox" class="cbox" hidden><label class="fl" for="cw">What changed ${o?'my':'your'} mind? (optional)</label>
 <textarea id="cw" rows="2" maxlength="1000"></textarea>
@@ -222,7 +232,8 @@ function paintSpec(){
 function msgHTML(m){
   const q=QI[m.q],s=stance(m.by,m.q),own=ownerId();
   const del=S.live&&S.me&&(m.by===S.me||isOwner());
-  return `<div class="msg" id="m-${safe(m.by)}-${safe(m.id)}"><p class="meta"><b>${esc(nm(m.by))}</b>${m.by===own?'<span class="au">author</span>':''}${s!=null?`<span class="pill">${q.o[s]}</span>`:''}<span>${when(m.t)}</span>${news().includes(m)?'<span class="new">New</span>':''}</p><p class="tx">${esc(m.x)}</p>${del?`<button type="button" class="linkbtn sm" id="d-${safe(m.by)}-${safe(m.id)}" data-del="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button>`:''}</div>`;
+  const id=`m-${safe(m.by)}-${safe(m.id)}`;
+  return `<div class="msg${S.hl===id?' hl':''}" id="${id}" tabindex="-1"><p class="meta"><b>${esc(nm(m.by))}</b>${m.by===own?'<span class="au">author</span>':''}${s!=null?`<span class="pill">${q.o[s]}</span>`:''}<span>${when(m.t)}</span>${news().includes(m)?'<span class="new">New</span>':''}</p><p class="tx">${esc(m.x)}</p>${del?`<button type="button" class="linkbtn sm" id="d-${safe(m.by)}-${safe(m.id)}" data-del="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button>`:''}</div>`;
 }
 function composer(key,label,ph){
   const id=safe(key);
@@ -281,7 +292,7 @@ function acctHTML(){
     const v=S.ad['nm-in']!=null?S.ad['nm-in']:(n||(S.authUser&&S.authUser.displayName)||'');
     return `<label class="fl" for="nm-in">How should your name appear?</label><div class="arow"><input type="text" id="nm-in" maxlength="60" value="${esc(v)}" autocomplete="nickname"><button class="btn" type="button" id="nm-save"${S.busy?' disabled':''}>Save name</button>${n?'<button class="btn alt" type="button" id="nm-cancel">Cancel</button>':''}<button class="linkbtn" type="button" id="signout">Sign out</button></div>${msg}`;
   }
-  return `<div class="arow"><span>Signed in as <b>${esc(n)}</b></span><button class="linkbtn" type="button" id="nm-edit">Change name</button><button class="linkbtn" type="button" id="signout">Sign out</button></div>${msg}${importHTML()}`;
+  return `<div class="arow"><span>Signed in as <b>${esc(n)}</b></span><button class="linkbtn" type="button" id="nm-edit">Change name</button><button class="linkbtn" type="button" id="signout">Sign out</button></div>${S.acc.saved?`<label class="ck"><input type="checkbox" id="mailon"${S.acc.off?'':' checked'}> <span>Email me when someone replies to me (once a day at most)</span></label>`:''}${msg}${importHTML()}`;
 }
 function importHTML(){
   if(!isOwner())return '';
@@ -453,8 +464,8 @@ function status(){
 }
 function refresh(){
   if(S.builtOwner!==isOwner()&&!S.f[S.sel])buildDetail();
-  syncSugg();
-  paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');status();
+  syncSugg();syncAcc();
+  paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');status();followLink();
 }
 function select(id,scroll){
   if(!has(id)||(id===S.sel&&$('#dq')))return;
@@ -466,7 +477,9 @@ function select(id,scroll){
 function jump(id){
   const el=document.getElementById(id);if(!el)return;
   el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
-  el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),1600);
+  // Kept in S.hl too, so a repaint in the meantime doesn't lose it.
+  S.hl=id;el.classList.add('hl');
+  setTimeout(()=>{if(S.hl===id)S.hl='';const n=document.getElementById(id);if(n&&S.hl!==id)n.classList.remove('hl');},1600);
 }
 
 // ---- Database ----
@@ -484,16 +497,7 @@ function rebuild(){
       const v=a[u];
       if(v&&typeof v==='object'&&Number.isInteger(v.s)&&v.s>=0&&v.s<5)P(u).a[qid]={s:v.s,w:str(v.w,1500),c:str(v.c,1000),u:v.u===true,t:millis(v.t),f:millis(v.f),h:changesOf(v.h)};
     }
-    const r=d.r&&typeof d.r==='object'?d.r:{};
-    for(const u of Object.keys(r)){
-      const mine=r[u];if(!mine||typeof mine!=='object')continue;
-      for(const id of Object.keys(mine)){
-        const m=mine[id];
-        if(!m||typeof m!=='object'||typeof m.x!=='string'||!m.x)continue;
-        P(u);
-        msgs.push({id,by:u,q:qid,to:typeof m.to==='string'?m.to:null,x:m.x.slice(0,2000),t:millis(m.t)});
-      }
-    }
+    for(const m of repliesIn(qid,d)){P(m.by);msgs.push(m);}
   }
   S.people=people;S.msgs=msgs;
   S.got=S.gotQ&&S.gotM;S.live=S.liveQ&&S.liveM;
@@ -649,7 +653,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='imp-go')doImport();
   else if(d.go!=null)jump('p-'+safe(d.go));
   else if(d.jump)jump(d.jump);
-  else if(d.news)openNews(d);
+  else if(d.news){const m=S.msgs.find(x=>x.id===d.news&&x.by===d.by);if(m)openReply(m);}
   else if(t.id==='n-all')readAll();
   else if(d.reply!=null||d.suggest!=null){S.reply=d.reply!=null?d.reply:d.suggest;S.sug=d.suggest!=null;paintRegions();const ta=document.getElementById('t-'+safe('r:'+S.sel+':'+S.reply));if(ta)ta.focus();}
   else if(d.cancel){S.reply=null;S.sug=false;paintRegions();}
@@ -667,13 +671,14 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.closest&&t.closest('#you')){S.f[S.sel]=readForm();if(t.id==='uns')$('#chg').hidden=t.checked;paintChange();}
+  if(t.id==='mailon')setMail(t.checked);
+  else if(t.closest&&t.closest('#you')){S.f[S.sel]=readForm();if(t.id==='uns')$('#chg').hidden=t.checked;paintChange();}
 });
 document.addEventListener('submit',e=>{
   if(e.target.id==='you'){e.preventDefault();savePos();}
   else if(e.target.id==='sgf'){e.preventDefault();sendSugg();}
 });
-addEventListener('hashchange',()=>select(location.hash.slice(1),true));
+addEventListener('hashchange',()=>{select(readHash(),true);followLink();});
 
 async function connect(){
   if(!CFG.projectId||!CFG.apiKey){S.dbState='none';S.failed='This site isn’t connected to its database yet.';refresh();return;}
@@ -713,9 +718,8 @@ async function connect(){
   },fail);
   refresh();
 }
-const h=location.hash.slice(1);
+const h=readHash();
 if(has(h))S.sel=h;
 paintList();buildDetail();paintRegion('#sugg');status();
 if(has(h)&&innerWidth<900)$('#detail').scrollIntoView();
 connect();
-})();
