@@ -13,6 +13,8 @@ rules_version = '2';
 //   meta/site       { owner: <uid> }   set by hand in the Firebase console
 //   s/{uid}         i: { <id>: {x, w, t} }   questions this person suggested adding; only they and the page owner can read them
 //                   last: id of the suggestion just added
+//   u/{uid}         {all, ids, off}   what this person has read and whether reply emails are off; only they can read it
+//   mail/...        what the daily email job has sent. No rule here, so only that job (a service account) can touch it
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -161,6 +163,16 @@ service cloud.firestore {
     match /s/{uid} {
       allow read: if signedIn() && (me() == uid || isOwner());
       allow create, update: if signedIn() && validSuggestionDoc() && suggestionsOk(uid);
+    }
+
+    // What someone has read (everything up to `all`, plus the replies listed in `ids`), and `off` if they don't want emails.
+    match /u/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && after().keys().hasOnly(['all', 'ids', 'off'])
+        && after().get('all', 0) is number
+        && after().get('ids', []) is list && after().get('ids', []).size() <= 500
+        && after().get('off', false) is bool;
     }
 
     // meta/site holds who the page owner is. Set it in the Firebase console: no rule lets the site

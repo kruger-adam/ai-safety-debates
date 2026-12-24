@@ -15,7 +15,8 @@ Where I stand on AI safety’s open questions, and where you do. My current lean
 - Instead of saying what would change their mind, people can tick “I’m not sure what would change my mind, but I’m open to hearing arguments.” Others can then suggest what might change that person’s mind.
 - People can change or remove their own positions and replies at any time. The page owner can also remove any reply.
 - Signed-in visitors can suggest a question to add, from the bottom of the page (the end of the question list links there). Only they and the page owner can see a suggestion. The owner sees every suggestion there, with a count at the end of the list, and can remove them; each person can keep up to 20.
-- Signed-in visitors see a “new replies to you” box at the top of the page, with a link to each reply, plus “new” tags in the question list and on the replies. It covers replies under their own positions, and a position’s author writing back in a thread they posted in. A reply stops being new when they open it from the box, choose “Mark all as read”, or post in that thread after it. What’s been read is kept in the browser (`localStorage`), so each device keeps its own count. The site doesn’t send email or push notifications.
+- Signed-in visitors see a “new replies to you” box at the top of the page, with a link to each reply, plus “new” tags in the question list and on the replies. It covers replies under their own positions, and a position’s author writing back in a thread they posted in. A reply stops being new when they open it from the box, choose “Mark all as read”, or post in that thread after it. What’s been read is saved privately to their account, so it carries over between devices.
+- People are emailed about those same replies, at most once a day, unless they’ve read or answered them first. Emails are on by default; people can turn them off at the top of the page or with the link in every email. Each reply is emailed once at most, and web addresses in replies are left out of emails.
 - New positions and replies appear live for everyone viewing the page.
 - Shared links show a preview card: `src/og.png`, drawn by `tools/og-image.js` (run it on a Mac with `osascript -l JavaScript tools/og-image.js "$PWD/src/og.png"`). The preview tags in `src/index.html` name the live address, so change them if the site moves to another domain.
 
@@ -24,6 +25,7 @@ Where I stand on AI safety’s open questions, and where you do. My current lean
 - **Page:** static HTML and JavaScript (`src/`), no framework
 - **Database and sign-in:** Firebase (Firestore and Google sign-in), on the free Spark plan
 - **Hosting:** Vercel, deployed automatically from `main`
+- **Emails:** two Vercel functions (`api/`), one run daily by Vercel’s scheduler, sending through [Resend](https://resend.com)
 
 Each question is one Firestore document, so a visit costs about 20 reads however many people take part. The free plan allows 50,000 reads a day.
 
@@ -31,6 +33,8 @@ Each question is one Firestore document, so a visit costs about 20 reads however
 
 - `firestore.rules` decides who can do what. Anyone can read positions, replies and names; suggested questions are readable only by their author and the page owner. People can only change their own name, positions, replies and suggestions. Nobody can set the page owner from the site; it is set by hand in the Firebase console. Dates come from the server clock, and there are limits on text length, on replies (50 per person per question) and on recorded changes of view (20 per person per question).
 - The page holds only Firebase’s web app settings, which every Firebase site sends to the browser. They aren’t secret: the rules are what protect the data. The build stops if it’s given a service account or private key.
+- What someone has read and their email setting (`u/`) are readable only by them. The email job’s own records (`mail/`) can’t be read or changed from the site.
+- The email job uses a service account key, which bypasses `firestore.rules`. It’s limited to the database and to reading sign-in accounts, and lives only in Vercel’s environment variables. Email addresses are looked up when sending, never stored in the database or logged.
 - Sign-in is Google’s. The site never sees passwords.
 - The Firebase browser code is served from this site, not Google’s CDN. `vercel.json` sets a strict Content-Security-Policy: only the site’s own scripts and Google’s sign-in helper can run.
 
@@ -54,6 +58,21 @@ Use a personal Google account for all of this.
 
    Reload the page. It now shows your positions as “My view”, lets you remove any reply, and offers to import answers from the earlier version.
 
+### Reply emails
+
+Until all four variables below are set, the daily job does nothing.
+
+1. **Domain and Resend.** Add a domain you own at [resend.com](https://resend.com), add the DNS records it shows, and wait for it to say verified. Create an API key with **Sending access** only.
+2. **Service account.** In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts), pick the Firebase project and create a service account with two roles: **Cloud Datastore User** and **Firebase Authentication Viewer**. Under its **Keys** tab, add a **JSON** key. Don’t use the Firebase Admin SDK key: it can do far more.
+3. **Vercel.** Add these, for **Production** only and marked **Sensitive**, then redeploy:
+   - `RESEND_API_KEY`
+   - `EMAIL_FROM`: like `AI safety’s open questions <replies@your-domain.org>`
+   - `MAILER_SERVICE_ACCOUNT`: the whole contents of the JSON key file (then delete the file)
+   - `CRON_SECRET`: a long random password of at least 32 letters and numbers. It also signs unsubscribe links, so changing it breaks the links in emails already sent.
+4. **First run.** Under **Settings → Cron Jobs** in Vercel, press **Run**. The first run only records the start time, so nobody is emailed about older replies. Later runs send emails; the job’s log shows how many.
+
+It runs daily at about 16:00 UTC (`crons` in `vercel.json`). The site’s address in emails is `SITE` in `lib/email.js`, so change it if the site moves.
+
 If you change `firestore.rules` later, paste it into the Rules tab again and publish.
 
 ## Local development
@@ -72,4 +91,4 @@ To work without touching the real project, use the [Firebase emulators](https://
 
 ## Changing the questions
 
-The questions are the `Q` list near the top of `src/app.js`. Don’t change an existing question’s `id`: answers are stored against it, so they would disappear from the page. Every question uses the same five options, from “Strongly disagree” to “Strongly agree” (`A5`). Answers are stored as the option’s position, first to fifth, not its wording, so relabeling an option or rewording a question changes what everyone’s existing answer says. A new question’s `id` must use only lowercase letters, numbers and hyphens (the rules check this).
+The questions are the `Q` list in `src/questions.js`. Don’t change an existing question’s `id`: answers are stored against it, so they would disappear from the page. Every question uses the same five options, from “Strongly disagree” to “Strongly agree” (`A5`). Answers are stored as the option’s position, first to fifth, not its wording, so relabeling an option or rewording a question changes what everyone’s existing answer says. A new question’s `id` must use only lowercase letters, numbers and hyphens (the rules check this).
