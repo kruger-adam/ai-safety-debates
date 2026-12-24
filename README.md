@@ -9,7 +9,7 @@ Where I stand on AI safety’s open questions, and where you do. My current lean
 - Anyone can read everything without an account.
 - To add a position or reply, people sign in with Google, then choose a display name. Email addresses are never shown.
 - On each question, the form for adding a position stays folded behind an “Add your position” button, so readers go straight from my view to everyone’s reasoning.
-- Each question shows my view, how everyone else splits across the five options, each person’s reasoning and what would change their mind, replies under each position, and a list of “possible roots of disagreement” collected from replies people flag.
+- Each question shows my view, how everyone else splits across the five options, each person’s reasoning and what would change their mind, and replies under each position.
 - Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).
 - When someone changes their stance, the old one stays under their position with both dates (“Somewhat disagree (Dec 14) → Somewhat agree (Dec 20)”). They can say what changed their mind and credit a reply, and can remove an entry later. Edits that keep the same stance aren’t listed, and neither are changes made before this was added.
 - Instead of saying what would change their mind, people can tick “I’m not sure what would change my mind, but I’m open to hearing arguments.” Others can then suggest what might change that person’s mind.
