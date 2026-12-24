@@ -37,7 +37,7 @@ const set = Object.values(cfg).filter(Boolean).length;
 if (set) {
   if (set < 4) stop('Set all four: FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID and FIREBASE_APP_ID.');
   if (!/^AIza[0-9A-Za-z_-]{35}$/.test(cfg.apiKey)) stop('FIREBASE_API_KEY should start with AIza and be 39 characters long.');
-  if (!/^[a-z0-9-]+\.(firebaseapp\.com|web\.app)$/.test(cfg.authDomain)) stop('FIREBASE_AUTH_DOMAIN should look like your-project.firebaseapp.com (no https://).');
+  if (!/^([a-z0-9-]+\.(firebaseapp\.com|web\.app)|aisafetydebates\.org)$/.test(cfg.authDomain)) stop('FIREBASE_AUTH_DOMAIN should be aisafetydebates.org or look like your-project.firebaseapp.com (no https://).');
   if (!/^[a-z][a-z0-9-]{4,29}$/.test(cfg.projectId)) stop('FIREBASE_PROJECT_ID should look like your-project-1a2b3.');
   if (!/^1:\d+:web:[0-9a-f]+$/.test(cfg.appId)) stop('FIREBASE_APP_ID should look like 1:123456789012:web:abc123def456.');
 } else if (env.VERCEL) {

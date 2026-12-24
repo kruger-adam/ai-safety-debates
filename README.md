@@ -36,7 +36,7 @@ Each question is one Firestore document, so a visit costs about 20 reads however
 - What someone has read and their email setting (`u/`) are readable only by them. The email job’s own records (`mail/`) can’t be read or changed from the site.
 - The email job uses a service account key, which bypasses `firestore.rules`. It’s limited to the database and to reading sign-in accounts, and lives only in Vercel’s environment variables. Email addresses are looked up when sending, never stored in the database or logged.
 - Sign-in is Google’s. The site never sees passwords.
-- The Firebase browser code is served from this site, not Google’s CDN. `vercel.json` sets a strict Content-Security-Policy: only the site’s own scripts and Google’s sign-in helper can run.
+- The Firebase browser code is served from this site, not Google’s CDN. `vercel.json` sets a strict Content-Security-Policy: only the site’s own scripts and Google’s sign-in helper can run. Firebase’s sign-in pages under `/__/auth/` are the one exception.
 
 ## Setup
 
@@ -48,7 +48,7 @@ Use a personal Google account for all of this.
 4. **Web app settings.** In **Project settings → General → Your apps**, add a **Web** app (no Firebase Hosting needed). Copy `apiKey`, `authDomain`, `projectId` and `appId` from the config it shows.
 5. **Vercel.** Import this repository. Before deploying, add these **Environment Variables**:
    - `FIREBASE_API_KEY`: starts with `AIza`
-   - `FIREBASE_AUTH_DOMAIN`: like `your-project.firebaseapp.com`
+   - `FIREBASE_AUTH_DOMAIN`: like `your-project.firebaseapp.com`, or this site’s own domain (see “Sign-in on our own domain”)
    - `FIREBASE_PROJECT_ID`: like `your-project`
    - `FIREBASE_APP_ID`: like `1:123456789012:web:abc123`
 6. **Allow the site’s address.** In Firebase, under **Authentication → Settings → Authorized domains**, add the Vercel address (like `your-site.vercel.app`, without `https://`), plus any custom domain.
@@ -57,6 +57,16 @@ Use a personal Google account for all of this.
    - In **Firestore Database → Data**, start a collection called `meta` with a document called `site`, holding one field: `owner` (string) set to that UID.
 
    Reload the page. It now lets you remove any reply, shows you everyone’s suggested questions, and offers to import answers from the earlier version.
+
+### Sign-in on our own domain
+
+Google’s sign-in window names the domain that handles sign-in. To make it say `aisafetydebates.org` instead of `firebaseapp.com`:
+
+1. `vercel.json` passes `/__/auth/` through to the Firebase project (`rewrites`). Those are Firebase’s own pages and use inline scripts, so the Content-Security-Policy leaves them out. It lists `aisafetydebates.org` under `frame-src`.
+2. In the Google Cloud console, under **APIs & Services → Credentials**, the OAuth web client’s **Authorized redirect URIs** include `https://aisafetydebates.org/__/auth/handler`. Keep the `firebaseapp.com` one too.
+3. `FIREBASE_AUTH_DOMAIN` in Vercel is `aisafetydebates.org`. To undo, set it back to `ai-safety-debates.firebaseapp.com` and redeploy.
+
+For another domain, change it in `vercel.json` and `build.mjs` too.
 
 ### Reply emails
 
