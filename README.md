@@ -11,6 +11,7 @@ Where I stand on AI safety’s open questions, and where you do. My current lean
 - On each question, the form for adding a position stays folded behind an “Add your position” button, so readers go straight from my view to everyone’s reasoning.
 - Each question shows my view, how everyone else splits across the five options, each person’s reasoning and what would change their mind, replies under each position, and a list of “possible roots of disagreement” collected from replies people flag.
 - Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).
+- When someone changes their stance, the old one stays under their position with both dates (“Somewhat disagree (Dec 14) → Somewhat agree (Dec 20)”). They can say what changed their mind and credit a reply, and can remove an entry later. Edits that keep the same stance aren’t listed, and neither are changes made before this was added.
 - Instead of saying what would change their mind, people can tick “I’m not sure what would change my mind, but I’m open to hearing arguments.” Others can then suggest what might change that person’s mind.
 - People can change or remove their own positions and replies at any time. The page owner can also remove any reply.
 - Signed-in visitors can suggest a question to add, from the bottom of the page (the end of the question list links there). Only they and the page owner can see a suggestion. The owner sees every suggestion there, with a count at the end of the list, and can remove them; each person can keep up to 20.
@@ -28,7 +29,7 @@ Each question is one Firestore document, so a visit costs about 20 reads however
 
 ## Security
 
-- `firestore.rules` decides who can do what. Anyone can read positions, replies and names; suggested questions are readable only by their author and the page owner. People can only change their own name, positions, replies and suggestions. Nobody can set the page owner from the site; it is set by hand in the Firebase console. Dates come from the server clock, and there are limits on text length and on replies (50 per person per question).
+- `firestore.rules` decides who can do what. Anyone can read positions, replies and names; suggested questions are readable only by their author and the page owner. People can only change their own name, positions, replies and suggestions. Nobody can set the page owner from the site; it is set by hand in the Firebase console. Dates come from the server clock, and there are limits on text length, on replies (50 per person per question) and on recorded changes of view (20 per person per question).
 - The page holds only Firebase’s web app settings, which every Firebase site sends to the browser. They aren’t secret: the rules are what protect the data. The build stops if it’s given a service account or private key.
 - Sign-in is Google’s. The site never sees passwords.
 - The Firebase browser code is served from this site, not Google’s CDN. `vercel.json` sets a strict Content-Security-Policy: only the site’s own scripts and Google’s sign-in helper can run.

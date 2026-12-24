@@ -3,9 +3,11 @@ rules_version = '2';
 // Access rules for the AI safety open questions site. Paste into Firebase console → Firestore Database → Rules.
 //
 // Layout (one document per question keeps reads low: a page load costs about 15 reads, however many people join):
-//   q/{questionId}  a: { <uid>: {s, w, c, u, t, f} }        each person's position
+//   q/{questionId}  a: { <uid>: {s, w, c, u, t, f, h} }     each person's position
+//                         h (optional): { <id>: {s, n, x, r, b, t} }  each change of stance: old, new, what changed
+//                         their mind, the reply credited (author/id), held since, changed on
 //                   r: { <uid>: { <replyId>: {to, x, k, t} } }  replies, filed under their author
-//                   last: id of the reply just added (lets these rules check it)
+//                   last: id of the reply or change of stance just added (lets these rules check it)
 //                   mod:  author whose reply the page owner is removing
 //   meta/names      { <uid>: display name }
 //   meta/site       { owner: <uid> }   set by hand in the Firebase console
@@ -28,20 +30,53 @@ service cloud.firestore {
     // when it was last saved (t) and first posted (f), both from the server clock.
     function validAnswer(v, prev) {
       return v is map
-        && v.keys().hasOnly(['s', 'w', 'c', 'u', 't', 'f']) && v.keys().hasAll(['s', 'w', 'c', 'u', 't', 'f'])
+        && v.keys().hasOnly(['s', 'w', 'c', 'u', 't', 'f', 'h']) && v.keys().hasAll(['s', 'w', 'c', 'u', 't', 'f'])
         && v.s is int && v.s >= 0 && v.s <= 4
         && v.w is string && v.w.size() <= 1500
         && v.c is string && v.c.size() <= 1000
         && v.u is bool
         && v.t == request.time
-        && (prev == null ? v.f == request.time : v.f == prev.f);
+        && (prev == null ? v.f == request.time : v.f == prev.f)
+        && changesOk(v, prev);
+    }
+    // Changes of stance: one can be added at a time (named in `last`), matching the stances before and after
+    // this save. Existing ones can be removed but not edited.
+    function changesOk(v, prev) {
+      let h = v.get('h', {});
+      let d = h.diff(prev == null ? {} : prev.get('h', {}));
+      return h is map
+        && d.changedKeys().size() == 0
+        && (d.addedKeys().size() == 0
+            || (prev != null
+                && d.addedKeys().hasOnly([after().get('last', '')])
+                && h.size() <= 20
+                && validChange(h[after().last], v, prev)));
+    }
+    function validChange(e, v, prev) {
+      return e is map
+        && e.keys().hasOnly(['s', 'n', 'x', 'r', 'b', 't']) && e.keys().hasAll(['s', 'n', 'x', 'r', 'b', 't'])
+        && e.s == prev.s && e.n == v.s && e.s != e.n
+        && e.x is string && e.x.size() <= 1000
+        && (e.r == null || (e.r is string && e.r.size() <= 200))
+        && e.b is timestamp && e.b >= prev.f - duration.value(1, 's') && e.b <= request.time
+        && e.t == request.time;
+    }
+    // Removing a change of stance leaves the position itself, and its dates, alone.
+    function onlyRemovesChanges(v, prev) {
+      return prev != null && v is map
+        && v.diff(prev).affectedKeys().hasOnly(['h'])
+        && v.get('h', null) is map
+        && v.h.diff(prev.get('h', {})).addedKeys().size() == 0
+        && v.h.diff(prev.get('h', {})).changedKeys().size() == 0;
     }
     // Only your own position can change.
     function answersOk() {
       let d = newMap('a').diff(oldMap('a'));
       return d.affectedKeys().size() == 0
         || (d.affectedKeys().hasOnly([me()])
-            && (!(me() in newMap('a')) || validAnswer(newMap('a')[me()], oldMap('a').get(me(), null))));
+            && (!(me() in newMap('a'))
+                || validAnswer(newMap('a')[me()], oldMap('a').get(me(), null))
+                || onlyRemovesChanges(newMap('a')[me()], oldMap('a').get(me(), null))));
     }
 
     function validReply(v) {

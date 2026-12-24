@@ -14,7 +14,7 @@ A static page (`src/`) built into `dist/` by `build.mjs` and deployed on Vercel.
 
 ## Data
 
-- `q/{questionId}`: `a.<uid>` is a person’s position `{s, w, c, u, t, f}` (`u` is the “not sure what would change my mind, but open to hearing arguments” tick, which replaces `c`); `r.<uid>.<replyId>` is a reply `{to, x, k, t}`; `last` names the reply just added; `mod` names the author whose reply the owner is removing.
+- `q/{questionId}`: `a.<uid>` is a person’s position `{s, w, c, u, t, f, h}` (`u` is the “not sure what would change my mind, but open to hearing arguments” tick, which replaces `c`; `h.<id>` is a change of stance `{s, n, x, r, b, t}`: old, new, reason, credited reply as `author/id`, held since, changed on; absent if none); `r.<uid>.<replyId>` is a reply `{to, x, k, t}`; `last` names the reply or change of stance just added; `mod` names the author whose reply the owner is removing.
 - `meta/names`: `<uid>: display name`. `meta/site`: `{owner: uid}`, set only in the Firebase console.
 - `s/{uid}`: that person's suggested questions, `i.<id>` = `{x, w, t}`; `last` names the one just added. Private: only the author and the page owner can read it.
 

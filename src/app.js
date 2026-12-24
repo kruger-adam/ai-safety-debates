@@ -42,6 +42,10 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pend=new Set();
 const MAX_REPLIES=50;
 const MAX_SUGG=20;
+const MAX_CHANGES=20;
+// Changes of view are recorded from this date. A position first posted earlier may have moved before then, so
+// for those the last save, not the first post, is the earliest date we know the old stance was held.
+const TRACKED=Date.UTC(2026,11,25);
 let ptr=false,timer=0;
 
 // Keeps answers for known questions only, with the same length limits as the database rules.
@@ -113,6 +117,41 @@ function readAll(){
 // Marked as read in another tab.
 addEventListener('storage',e=>{if(S.me&&(e.key===null||e.key==='seen:'+S.me)){S.seen=null;refresh();}});
 
+// ---- Changes of view ----
+// When someone picks a different stance, the old one is kept with its date, what changed their mind and the reply they credit.
+function changesOf(h){
+  if(!h||typeof h!=='object')return [];
+  const ok=n=>Number.isInteger(n)&&n>=0&&n<5;
+  return Object.keys(h).filter(id=>h[id]&&typeof h[id]==='object'&&ok(h[id].s)&&ok(h[id].n)).map(id=>{const v=h[id];return {id,s:v.s,n:v.n,x:str(v.x,1000),r:str(v.r,200),b:millis(v.b),t:millis(v.t)};}).sort((a,b)=>b.t-a.t);
+}
+function heldSince(a){return a.h.length?a.h[0].t:a.f&&a.f>=TRACKED?a.f:a.t;}
+function changesHTML(u,q){
+  const a=S.people[u].a[q.id];if(!a.h.length)return '';
+  const at=(s,t)=>`<b>${q.o[s]}</b>${t?` (${when(t)})`:''}`;
+  return `<div class="chgs"><h4>${a.h.length===1?'Change of view':'Changes of view'}</h4><ul>${a.h.map(c=>{
+    const m=c.r&&S.msgs.find(m=>m.q===q.id&&mkey(m)===c.r);
+    return `<li><p>${at(c.s,c.b)} → ${at(c.n,c.t)}</p>${c.x?`<p class="tx">${esc(c.x)}</p>`:''}${m?`<button type="button" class="linkbtn sm" id="hc-${safe(u)}-${safe(c.id)}" data-jump="m-${safe(m.by)}-${safe(m.id)}">Credits ${m.by===S.me?'your':esc(nm(m.by))+'’s'} reply</button>`:''}${u===S.me&&S.live?`<button type="button" class="linkbtn sm" id="hd-${safe(c.id)}" data-hdel="${esc(c.id)}">Remove</button>`:''}</li>`;}).join('')}</ul></div>`;
+}
+async function delChange(b){
+  if(!canPost()||!arm(b))return;
+  const {F}=S.fb;
+  b.disabled=true;
+  try{await F.updateDoc(qref(S.sel),new F.FieldPath('a',S.me,'h',b.dataset.hdel),F.deleteField());}
+  catch(e){if(b.isConnected){b.disabled=false;delete b.dataset.armed;b.textContent=errText(e);}}
+}
+// Shows the "What changed your mind?" fields only while the form holds a different stance from the saved one.
+function paintChange(){
+  const box=$('#cbox');if(!box)return;
+  const sv=saved(),v=readForm();
+  box.hidden=!sv||v.s==null||v.s===sv.s;
+  const sel=$('#cr');if(box.hidden||document.activeElement===sel)return;
+  const ms=S.msgs.filter(m=>m.q===S.sel&&m.by!==S.me).sort((a,b)=>(b.to===S.me)-(a.to===S.me)||b.t-a.t);
+  const cur=(S.f[S.sel]&&S.f[S.sel].r)||'';
+  sel.innerHTML='<option value="">No particular reply</option>'+ms.map(m=>`<option value="${esc(mkey(m))}">${esc(nm(m.by))}: ${esc(clip(m.x,70))}</option>`).join('');
+  sel.value=ms.some(m=>mkey(m)===cur)?cur:'';
+  $('#crw').hidden=!ms.length;
+}
+
 function paintList(){
   const ae=document.activeElement,aid=ae&&$('#list').contains(ae)?ae.id:'';
   let h='',g='';
@@ -153,6 +192,10 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <h3 id="yh">${o?'Set my view':'Where do you stand?'}</h3>
 <p class="small">${o?'Visitors see this as “My view” at the top of the question.':'Your display name and answer are public.'}</p>
 <div class="opts" role="radiogroup" aria-labelledby="yh">${q.o.map((x,j)=>`<input type="radio" name="st" id="st${j}" value="${j}"><label for="st${j}">${x}</label>`).join('')}</div>
+<div id="cbox" class="cbox" hidden><label class="fl" for="cw">What changed ${o?'my':'your'} mind? (optional)</label>
+<textarea id="cw" rows="2" maxlength="1000"></textarea>
+<div id="crw"><label class="fl" for="cr">Credit a reply (optional)</label><select id="cr"></select></div>
+<p class="small">The earlier position and both dates will show publicly under the new one.</p></div>
 <label class="fl" for="why">${o?'My main reasons':'Your main reason'}</label>
 <textarea id="why" rows="4" maxlength="1500"></textarea>
 <label class="fl" for="chg">What would change ${o?'my':'your'} mind?</label>
@@ -203,13 +246,13 @@ function mineHTML(){
     const tx=S.got?(isOwner()?'Use “Set my view” below and it will show here.':'I haven’t recorded my view on this one yet.'):'';
     return `<div class="mine"><p class="lab">My view</p><p class="st">${st}</p>${tx?`<p class="tx">${tx}</p>`:''}</div>`;
   }
-  return `<div class="mine" id="p-${safe(own)}"><p class="lab">My view${a.t?' · updated '+when(a.t):''}</p><p class="st">${q.o[a.s]}</p>${a.w?`<p class="tx">${esc(a.w)}</p>`:''}${a.u?`<h4>What would change my mind</h4><p class="tx">${OPEN}</p>${sugBtn(own)}`:a.c?`<h4>What would change my mind</h4><p class="tx">${esc(a.c)}</p>`:''}</div>${threadHTML(own,q)}`;
+  return `<div class="mine" id="p-${safe(own)}"><p class="lab">My view${a.t?' · updated '+when(a.t):''}</p><p class="st">${q.o[a.s]}</p>${a.w?`<p class="tx">${esc(a.w)}</p>`:''}${a.u?`<h4>What would change my mind</h4><p class="tx">${OPEN}</p>${sugBtn(own)}`:a.c?`<h4>What would change my mind</h4><p class="tx">${esc(a.c)}</p>`:''}${changesHTML(own,q)}</div>${threadHTML(own,q)}`;
 }
 function cardHTML(u,q){
   const a=S.people[u].a[q.id],ms=stance(ownerId(),q.id),dt=dated(a);
   let dist='';
   if(ms!=null){const d=Math.abs(a.s-ms);dist=d===0?'Same as my view':d===4?'Opposite of my view':`${d} ${d===1?'step':'steps'} from my view`;}
-  return `<article class="card" id="p-${safe(u)}"><div class="who"><b>${esc(nm(u))}</b><span class="pill">${q.o[a.s]}</span>${dist?`<span class="dist">${dist}</span>`:''}${dt?`<span class="dist">${dt}</span>`:''}</div>${a.w?`<p class="tx">${esc(a.w)}</p>`:'<p class="tx mut">No reasoning added.</p>'}${a.u?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${OPEN}</p>${sugBtn(u)}`:a.c?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${esc(a.c)}</p>`:''}${threadHTML(u,q)}</article>`;
+  return `<article class="card" id="p-${safe(u)}"><div class="who"><b>${esc(nm(u))}</b><span class="pill">${q.o[a.s]}</span>${dist?`<span class="dist">${dist}</span>`:''}${dt?`<span class="dist">${dt}</span>`:''}</div>${a.w?`<p class="tx">${esc(a.w)}</p>`:'<p class="tx mut">No reasoning added.</p>'}${a.u?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${OPEN}</p>${sugBtn(u)}`:a.c?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${esc(a.c)}</p>`:''}${changesHTML(u,q)}${threadHTML(u,q)}</article>`;
 }
 function talkHTML(){
   if(!S.got)return `<p class="mut">${S.dbState==='none'||S.failed?'':'Loading discussion…'}</p>`;
@@ -347,23 +390,24 @@ function paintAcct(focusId){
   if(focusId){const n=document.getElementById(focusId);if(n)n.focus({preventScroll:true});}
 }
 
-function readForm(){const r=document.querySelector('#you input[name=st]:checked');return {s:r?+r.value:null,w:$('#why').value,c:$('#chg').value,u:$('#uns').checked};}
+function readForm(){const r=document.querySelector('#you input[name=st]:checked');return {s:r?+r.value:null,w:$('#why').value,c:$('#chg').value,u:$('#uns').checked,x:$('#cw').value,r:$('#cr').value};}
 function saved(){const p=S.me&&S.people[S.me];return p?p.a[S.sel]:null;}
 function fillForm(){
   if(!$('#you'))return;
   const sv=saved(),v=S.f[S.sel]||(sv?{s:sv.s,w:sv.w,c:sv.c,u:sv.u}:{s:null,w:'',c:'',u:false});
   for(let j=0;j<5;j++){const r=document.getElementById('st'+j);if(r)r.checked=v.s===j;}
-  $('#why').value=v.w;$('#chg').value=v.c;$('#uns').checked=!!v.u;$('#chg').hidden=!!v.u;
+  $('#why').value=v.w;$('#chg').value=v.c;$('#cw').value=v.x||'';if(!S.f[S.sel])$('#cr').value='';$('#uns').checked=!!v.u;$('#chg').hidden=!!v.u;
   setFormState();
 }
 function syncForm(){
   const f=$('#you');if(!f)return;
   const ae=document.activeElement;
-  if(!S.f[S.sel]&&!(ae&&f.contains(ae)&&ae.matches('textarea')))fillForm();else setFormState();
+  if(!S.f[S.sel]&&!(ae&&f.contains(ae)&&ae.matches('textarea,select')))fillForm();else setFormState();
 }
 function setFormState(){
+  paintChange();
   const ok=canPost();
-  for(const el of document.querySelectorAll('#you input,#you textarea'))el.disabled=!ok;
+  for(const el of document.querySelectorAll('#you input,#you textarea,#you select'))el.disabled=!ok;
   $('#save').disabled=!ok;
   const clr=$('#clr');clr.hidden=!saved();clr.disabled=!ok;
   const n=$('#fnote');
@@ -440,7 +484,7 @@ function rebuild(){
     const a=d.a&&typeof d.a==='object'?d.a:{};
     for(const u of Object.keys(a)){
       const v=a[u];
-      if(v&&typeof v==='object'&&Number.isInteger(v.s)&&v.s>=0&&v.s<5)P(u).a[qid]={s:v.s,w:str(v.w,1500),c:str(v.c,1000),u:v.u===true,t:millis(v.t),f:millis(v.f)};
+      if(v&&typeof v==='object'&&Number.isInteger(v.s)&&v.s>=0&&v.s<5)P(u).a[qid]={s:v.s,w:str(v.w,1500),c:str(v.c,1000),u:v.u===true,t:millis(v.t),f:millis(v.f),h:changesOf(v.h)};
     }
     const r=d.r&&typeof d.r==='object'?d.r:{};
     for(const u of Object.keys(r)){
@@ -474,13 +518,21 @@ async function savePos(){
   if(v.s==null){msg.textContent='Pick a position first.';return;}
   const u=!!v.u,w=v.w.trim().slice(0,1500),c=u?'':v.c.trim().slice(0,1000),sv=saved();
   if(sv&&sv.s===v.s&&sv.w===w&&sv.c===c&&!!sv.u===u){closeForm('No changes to save.');return;}
+  const moved=!!sv&&sv.s!==v.s;
+  if(moved&&sv.h.length>=MAX_CHANGES){msg.textContent=`You can keep up to ${MAX_CHANGES} changes of view on a question. Remove an older one to record another.`;return;}
   const b=$('#save');b.disabled=true;msg.textContent='Saving…';
   const {F}=S.fb;
   // First save also records when it was first posted; later saves leave that date alone.
   const entry={s:v.s,w,c,u,t:F.serverTimestamp()};
   if(!sv)entry.f=F.serverTimestamp();
+  const doc={a:{[S.me]:entry}};
+  if(moved){
+    const id=newId();
+    entry.h={[id]:{s:sv.s,n:v.s,x:v.x.trim().slice(0,1000),r:v.r||null,b:F.Timestamp.fromMillis(heldSince(sv)),t:F.serverTimestamp()}};
+    doc.last=id;
+  }
   try{
-    await F.setDoc(qref(qid),{a:{[S.me]:entry}},{merge:true});
+    await F.setDoc(qref(qid),doc,{merge:true});
     delete S.f[qid];
     if(S.sel===qid&&msg.isConnected)closeForm('Saved.');
   }catch(e){if(msg.isConnected)msg.textContent=errText(e);}
@@ -604,6 +656,7 @@ document.addEventListener('click',e=>{
   else if(d.cancel){S.reply=null;S.sug=false;paintRegions();}
   else if(d.post)post(t);
   else if(d.del)delMsg(t);
+  else if(d.hdel)delChange(t);
   else if(t.id==='clr')clearPos(t);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='nm-in'){e.preventDefault();saveName();}});
@@ -616,7 +669,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset&&t.dataset.cx!=null)S.cx[t.dataset.cx]=t.checked;
-  else if(t.closest&&t.closest('#you')){S.f[S.sel]=readForm();if(t.id==='uns')$('#chg').hidden=t.checked;}
+  else if(t.closest&&t.closest('#you')){S.f[S.sel]=readForm();if(t.id==='uns')$('#chg').hidden=t.checked;paintChange();}
 });
 document.addEventListener('submit',e=>{
   if(e.target.id==='you'){e.preventDefault();savePos();}
