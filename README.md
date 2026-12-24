@@ -1,6 +1,6 @@
 # AI safety’s open questions
 
-Where I stand on AI safety’s open questions, and where you do. My current leaning on 18 questions: 13 from a conference, where on each one at least one person I talked with leaned differently than me, and 5 added since. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to.
+Where people in AI safety stand on its open questions, and why. There are 18 questions: 13 came from a conference, where people disagreed on each one, and 5 were added since. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to. The page owner’s positions appear like anyone else’s.
 
 **Live:** https://ai-safety-debates.vercel.app
 
@@ -8,8 +8,8 @@ Where I stand on AI safety’s open questions, and where you do. My current lean
 
 - Anyone can read everything without an account.
 - To add a position or reply, people sign in with Google, then choose a display name. Email addresses are never shown.
-- On each question, the form for adding a position stays folded behind an “Add your position” button, so readers go straight from my view to everyone’s reasoning.
-- Each question shows my view, how everyone else splits across the five options, each person’s reasoning and what would change their mind, and replies under each position.
+- On each question, the form for adding a position stays folded behind an “Add your position” button, so readers go straight to everyone’s reasoning.
+- Each question shows how people split across the five options, with your own position highlighted once you’re signed in, each person’s reasoning and what would change their mind, and replies under each position.
 - Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).
 - When someone changes their stance, the old one stays under their position with both dates (“Somewhat disagree (Dec 14) → Somewhat agree (Dec 20)”). They can say what changed their mind and credit a reply, and can remove an entry later. Edits that keep the same stance aren’t listed, and neither are changes made before this was added.
 - Instead of saying what would change their mind, people can tick “I’m not sure what would change my mind, but I’m open to hearing arguments.” Others can then suggest what might change that person’s mind.
@@ -56,7 +56,7 @@ Use a personal Google account for all of this.
    - Copy your **User UID** from **Authentication → Users**.
    - In **Firestore Database → Data**, start a collection called `meta` with a document called `site`, holding one field: `owner` (string) set to that UID.
 
-   Reload the page. It now shows your positions as “My view”, lets you remove any reply, and offers to import answers from the earlier version.
+   Reload the page. It now lets you remove any reply, shows you everyone’s suggested questions, and offers to import answers from the earlier version.
 
 ### Reply emails
 
