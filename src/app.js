@@ -7,7 +7,7 @@ import {repliesIn,forYou,replyKey as mkey} from './replies.js';
 const CFG=window.SITE_CONFIG||{};
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -32,7 +32,6 @@ function cleanAnswers(a){
   return out;
 }
 function isOwner(){return !!(S.me&&S.owner===S.me);}
-function ownerId(){return S.owner;}
 function myName(){const p=S.me&&S.people[S.me];return p?p.n:'';}
 function stance(u,qid){const p=u&&S.people[u];const a=p&&p.a[qid];return a?a.s:null;}
 function nm(u){return u===S.me?'You':((S.people[u]&&S.people[u].n)||'Someone');}
@@ -138,7 +137,7 @@ function heldSince(a){return a.h.length?a.h[0].t:a.f&&a.f>=TRACKED?a.f:a.t;}
 function changesHTML(u,q){
   const a=S.people[u].a[q.id];if(!a.h.length)return '';
   const at=(s,t)=>`<b>${q.o[s]}</b>${t?` (${when(t)})`:''}`;
-  const who=u===ownerId()?'my':u===S.me?'your':'their';
+  const who=u===S.me?'your':'their';
   return `<div class="chgs"><h4>How ${who} view changed</h4><ul>${a.h.map(c=>{
     const m=c.r&&S.msgs.find(m=>m.q===q.id&&mkey(m)===c.r);
     return `<li><p>${at(c.s,c.b)} → ${at(c.n,c.t)}</p>${c.x?`<p class="tx"><span class="cl">What changed ${who} mind:</span> ${esc(c.x)}</p>`:''}${m?`<button type="button" class="linkbtn sm" id="hc-${safe(u)}-${safe(c.id)}" data-jump="m-${safe(m.by)}-${safe(m.id)}">Credits ${m.by===S.me?'your':esc(nm(m.by))+'’s'} reply</button>`:''}${u===S.me&&S.live?`<button type="button" class="linkbtn sm" id="hd-${safe(c.id)}" data-hdel="${esc(c.id)}">Remove</button>`:''}</li>`;}).join('')}</ul></div>`;
@@ -166,19 +165,24 @@ function paintChange(){
 function paintList(){
   const ae=document.activeElement,aid=ae&&$('#list').contains(ae)?ae.id:'';
   let h='',g='';
-  const own=ownerId(),nw=news();
+  const nw=news();
   for(const q of Q){
     if(q.g!==g){if(g)h+='</ul>';g=q.g;h+=`<h2 class="gh">${g}</h2><ul>`;}
-    const ms=stance(own,q.id),ys=S.me&&S.me!==own?stance(S.me,q.id):null;
+    const ys=stance(S.me,q.id);
     const c=[0,0,0,0,0];let tot=0;
     for(const u of Object.keys(S.people)){const a=S.people[u].a[q.id];if(a){c[a.s]++;tot++;}}
     const mx=Math.max(1,...c),nr=S.msgs.filter(m=>m.q===q.id).length;
-    let rm=!S.got?(S.dbState==='wait'&&!S.failed?'Loading…':''):(ms==null?'My view: not set yet':'Me: '+q.o[ms]);
-    if(tot)rm+=` · ${tot} ${tot===1?'position':'positions'}`;
-    if(nr)rm+=` · ${nr} ${nr===1?'reply':'replies'}`;
+    let rm=S.dbState==='wait'&&!S.failed?'Loading…':'';
+    if(S.got){
+      const parts=[];
+      if(ys!=null)parts.push('You: '+q.o[ys]);
+      parts.push(tot?`${tot} ${tot===1?'position':'positions'}`:'No positions yet');
+      if(nr)parts.push(`${nr} ${nr===1?'reply':'replies'}`);
+      rm=parts.join(' · ');
+    }
     const nn=nw.filter(m=>m.q===q.id).length;if(nn)rm+=` <span class="new">${nn} new</span>`;
     const on=q.id===S.sel;
-    h+=`<li><a class="row${on?' on':''}" id="r-${q.id}" href="#${q.id}"${on?' aria-current="true"':''}><span class="rt">${q.t}</span><span class="rm">${rm}</span><span class="hist" aria-hidden="true">${c.map((n,i)=>`<i class="${i===ms?'m':''}${i===ys?' y':''}"><b style="height:${n?Math.max(14,Math.round(n/mx*100)):0}%"></b></i>`).join('')}</span></a></li>`;
+    h+=`<li><a class="row${on?' on':''}" id="r-${q.id}" href="#${q.id}"${on?' aria-current="true"':''}><span class="rt">${q.t}</span><span class="rm">${rm}</span><span class="hist" aria-hidden="true">${c.map((n,i)=>`<i${i===ys?' class="m"':''}><b style="height:${n?Math.max(14,Math.round(n/mx*100)):0}%"></b></i>`).join('')}</span></a></li>`;
   }
   const ns=isOwner()&&S.sg.got?S.sg.all.length:0;
   const cta=isOwner()?`<button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggested questions${S.sg.got?` (${ns})`:''}</button>`:`Missing a question? <button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggest one</button>`;
@@ -187,8 +191,7 @@ function paintList(){
 }
 
 function buildDetail(){
-  const q=QI[S.sel],i=Q.indexOf(q),pv=Q[(i+Q.length-1)%Q.length],nx=Q[(i+1)%Q.length],o=isOwner();
-  S.builtOwner=o;
+  const q=QI[S.sel],i=Q.indexOf(q),pv=Q[(i+Q.length-1)%Q.length],nx=Q[(i+1)%Q.length];
   $('#detail').innerHTML=`<div>
 <nav class="nav" aria-label="Question navigation"><a href="#${pv.id}">← Previous</a><span>${i+1} of ${Q.length}</span><a href="#${nx.id}">Next →</a></nav>
 <p class="tags"><span>${q.g}</span><span>${q.k}</span></p>
@@ -197,19 +200,18 @@ ${q.n?`<p class="ctx">${q.n}${q.l?` <a href="${q.l[1]}" target="_blank" rel="noo
 ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <h3 class="sh">Where people stand</h3>
 <div class="spec" id="spec"></div>
-<section id="mine" aria-label="My view"></section>
 <div class="addbar" id="addbar" hidden></div>
 <form class="you" id="you" novalidate hidden>
-<h3 id="yh">${o?'Set my view':'Where do you stand?'}</h3>
-<p class="small">${o?'Visitors see this as “My view” at the top of the question.':'Your display name and answer are public. If someone replies, you’ll get an email unless you turn that off at the top of the page.'}</p>
+<h3 id="yh">Where do you stand?</h3>
+<p class="small">Your display name and answer are public. If someone replies, you’ll get an email unless you turn that off at the top of the page.</p>
 <div class="opts" role="radiogroup" aria-labelledby="yh">${q.o.map((x,j)=>`<input type="radio" name="st" id="st${j}" value="${j}"><label for="st${j}">${x}</label>`).join('')}</div>
-<div id="cbox" class="cbox" hidden><label class="fl" for="cw">What changed ${o?'my':'your'} mind? (optional)</label>
+<div id="cbox" class="cbox" hidden><label class="fl" for="cw">What changed your mind? (optional)</label>
 <textarea id="cw" rows="2" maxlength="1000"></textarea>
 <div id="crw"><label class="fl" for="cr">Credit a reply (optional)</label><select id="cr"></select></div>
 <p class="small">The earlier position and both dates will show publicly under the new one.</p></div>
-<label class="fl" for="why">${o?'My main reasons':'Your main reason'}</label>
+<label class="fl" for="why">Your main reason</label>
 <textarea id="why" rows="4" maxlength="1500"></textarea>
-<label class="fl" for="chg">What would change ${o?'my':'your'} mind?</label>
+<label class="fl" for="chg">What would change your mind?</label>
 <textarea id="chg" rows="2" maxlength="1000"></textarea>
 <label class="ck"><input type="checkbox" id="uns"> <span>I’m not sure what would change my mind, but I’m open to hearing arguments.</span></label>
 <div class="act"><button class="btn" id="save" type="submit">Save</button><button class="btn alt" id="clr" type="button" hidden>Remove</button><button class="linkbtn" id="fclose" type="button">Cancel</button><span id="fmsg" role="status"></span></div>
@@ -222,18 +224,19 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 function paintSpec(){
   const el=$('#spec');if(!el)return;
   const ae=document.activeElement,aid=ae&&el.contains(ae)?ae.id:'';
-  const q=QI[S.sel],own=ownerId(),ms=stance(own,q.id),g=[[],[],[],[],[]];
-  for(const u of Object.keys(S.people)){const a=S.people[u].a[q.id];if(a&&u!==own)g[a.s].push(u);}
-  const cnt=g.map((x,i)=>x.length+(i===ms?1:0)),mx=Math.max(1,...cnt);
-  el.innerHTML=q.o.map((o,i)=>`<div class="col${i===ms?' m':''}"><h4>${o}</h4><div class="n">${cnt[i]}</div><div class="bar" style="width:${Math.round(cnt[i]/mx*100)}%"></div>${i===ms?'<p class="mv">My view</p>':''}<div class="chips">${g[i].slice(0,8).map(u=>`<button type="button" class="chip" id="ch-${safe(u)}" data-go="${esc(u)}">${esc(nm(u))}</button>`).join('')}${g[i].length>8?`<span class="more">+${g[i].length-8} more</span>`:''}</div></div>`).join('');
+  const q=QI[S.sel],ys=stance(S.me,q.id),g=[[],[],[],[],[]];
+  for(const u of Object.keys(S.people)){const a=S.people[u].a[q.id];if(a)g[a.s].push(u);}
+  if(ys!=null)g[ys].sort((a,b)=>(b===S.me)-(a===S.me));
+  const cnt=g.map(x=>x.length),mx=Math.max(1,...cnt);
+  el.innerHTML=q.o.map((o,i)=>`<div class="col${i===ys?' m':''}"><h4>${o}</h4><div class="n">${cnt[i]}</div><div class="bar" style="width:${Math.round(cnt[i]/mx*100)}%"></div><div class="chips">${g[i].slice(0,8).map(u=>`<button type="button" class="chip" id="ch-${safe(u)}" data-go="${esc(u)}">${esc(nm(u))}</button>`).join('')}${g[i].length>8?`<span class="more">+${g[i].length-8} more</span>`:''}</div></div>`).join('');
   if(aid){const n=document.getElementById(aid);if(n)n.focus({preventScroll:true});}
 }
 
 function msgHTML(m){
-  const q=QI[m.q],s=stance(m.by,m.q),own=ownerId();
+  const q=QI[m.q],s=stance(m.by,m.q);
   const del=S.live&&S.me&&(m.by===S.me||isOwner());
   const id=`m-${safe(m.by)}-${safe(m.id)}`;
-  return `<div class="msg${S.hl===id?' hl':''}" id="${id}" tabindex="-1"><p class="meta"><b>${esc(nm(m.by))}</b>${m.by===own?'<span class="au">author</span>':''}${s!=null?`<span class="pill">${q.o[s]}</span>`:''}<span>${when(m.t)}</span>${news().includes(m)?'<span class="new">New</span>':''}</p><p class="tx">${esc(m.x)}</p>${del?`<button type="button" class="linkbtn sm" id="d-${safe(m.by)}-${safe(m.id)}" data-del="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button>`:''}</div>`;
+  return `<div class="msg${S.hl===id?' hl':''}" id="${id}" tabindex="-1"><p class="meta"><b>${esc(nm(m.by))}</b>${s!=null?`<span class="pill">${q.o[s]}</span>`:''}<span>${when(m.t)}</span>${news().includes(m)?'<span class="new">New</span>':''}</p><p class="tx">${esc(m.x)}</p>${del?`<button type="button" class="linkbtn sm" id="d-${safe(m.by)}-${safe(m.id)}" data-del="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button>`:''}</div>`;
 }
 function composer(key,label,ph){
   const id=safe(key);
@@ -242,37 +245,28 @@ function composer(key,label,ph){
 const OPEN='Not sure, but open to hearing arguments.';
 function sugBtn(u){return canPost()&&u!==S.me&&S.reply!==u?`<button type="button" class="linkbtn" id="sg-${safe(u)}" data-suggest="${esc(u)}">Suggest something</button>`:'';}
 function threadHTML(u,q){
-  const ms=S.msgs.filter(m=>m.q===q.id&&m.to===u).sort((a,b)=>a.t-b.t),own=ownerId(),o=isOwner();
+  const ms=S.msgs.filter(m=>m.q===q.id&&m.to===u).sort((a,b)=>a.t-b.t);
   let h=ms.length?`<div class="thread">${ms.map(msgHTML).join('')}</div>`:'';
   if(canPost()){
     const sg=S.sug&&S.reply===u;
-    const label=sg?(u===own&&!o?'Suggest what might change my mind':`Suggest what might change ${esc(nm(u))}’s mind`):u===own&&!o?'Reply to my view':u===S.me?'Add to your thread':`Reply to ${esc(nm(u))}`;
+    const label=sg?`Suggest what might change ${esc(nm(u))}’s mind`:u===S.me?'Add to your thread':`Reply to ${esc(nm(u))}`;
     h+=S.reply===u?`<div class="thread">${composer('r:'+q.id+':'+u,label,sg?'A fact, event or argument that might move them':'What do you see differently, and why?')}</div>`:`<button type="button" class="linkbtn" id="rb-${safe(u)}" data-reply="${esc(u)}">${label}</button>`;
   }
   return h;
 }
-function mineHTML(){
-  const q=QI[S.sel],own=ownerId(),p=own&&S.people[own],a=p&&p.a[q.id];
-  if(!a){
-    const st=S.got?'Not written yet':S.dbState==='none'?'Not available':S.failed?'Not loaded':'Loading…';
-    const tx=S.got?(isOwner()?'Use “Set my view” below and it will show here.':'I haven’t recorded my view on this one yet.'):'';
-    return `<div class="mine"><p class="lab">My view</p><p class="st">${st}</p>${tx?`<p class="tx">${tx}</p>`:''}</div>`;
-  }
-  return `<div class="mine" id="p-${safe(own)}"><p class="lab">My view${a.t?' · updated '+when(a.t):''}</p><p class="st">${q.o[a.s]}</p>${a.w?`<h4>My main reasons</h4><p class="tx">${esc(a.w)}</p>`:''}${a.u?`<h4>What would change my mind</h4><p class="tx">${OPEN}</p>${sugBtn(own)}`:a.c?`<h4>What would change my mind</h4><p class="tx">${esc(a.c)}</p>`:''}${changesHTML(own,q)}</div>${threadHTML(own,q)}`;
-}
 function cardHTML(u,q){
-  const a=S.people[u].a[q.id],ms=stance(ownerId(),q.id),dt=dated(a);
+  const a=S.people[u].a[q.id],ys=stance(S.me,q.id),dt=dated(a);
   let dist='';
-  if(ms!=null){const d=Math.abs(a.s-ms);dist=d===0?'Same as my view':d===4?'Opposite of my view':`${d} ${d===1?'step':'steps'} from my view`;}
+  if(ys!=null&&u!==S.me){const d=Math.abs(a.s-ys);dist=d===0?'Same as your view':d===4?'Opposite of your view':`${d} ${d===1?'step':'steps'} from your view`;}
   return `<article class="card" id="p-${safe(u)}"><div class="who"><b>${esc(nm(u))}</b><span class="pill">${q.o[a.s]}</span>${dist?`<span class="dist">${dist}</span>`:''}${dt?`<span class="dist">${dt}</span>`:''}</div>${a.w?`<h4>Main reason</h4><p class="tx">${esc(a.w)}</p>`:'<p class="tx mut">No reasoning added.</p>'}${a.u?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${OPEN}</p>${sugBtn(u)}`:a.c?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${esc(a.c)}</p>`:''}${changesHTML(u,q)}${threadHTML(u,q)}</article>`;
 }
 function talkHTML(){
   if(!S.got)return `<p class="mut">${S.dbState==='none'||S.failed?'':'Loading discussion…'}</p>`;
-  const q=QI[S.sel],own=ownerId(),qm=S.msgs.filter(m=>m.q===q.id);
+  const q=QI[S.sel],qm=S.msgs.filter(m=>m.q===q.id);
   const holders=Object.keys(S.people).filter(u=>S.people[u].a[q.id]);
-  const others=holders.filter(u=>u!==own).sort((a,b)=>act(b,q.id)-act(a,q.id));
+  const shown=[...holders].sort((a,b)=>act(b,q.id)-act(a,q.id));
   let h='<h3>Everyone’s reasoning</h3>';
-  h+=others.length?others.map(u=>cardHTML(u,q)).join(''):'<p class="mut">No one else has added a position here yet.</p>';
+  h+=shown.length?shown.map(u=>cardHTML(u,q)).join(''):'<p class="mut">No one has added a position here yet.</p>';
   const gen=qm.filter(m=>!m.to||!holders.includes(m.to)).sort((a,b)=>a.t-b.t);
   h+='<h3>General discussion</h3>'+gen.map(msgHTML).join('');
   if(canPost())h+=composer('g:'+q.id,'Add to the general discussion','A question, a consideration, or a point that cuts across positions');
@@ -380,7 +374,7 @@ async function delSugg(b){
   catch(e){if(b.isConnected){b.disabled=false;delete b.dataset.armed;b.textContent=errText(e);}}
 }
 
-const REG={'#mine':mineHTML,'#talk':talkHTML,'#acct':acctHTML,'#news':newsHTML,'#sugg':suggHTML};
+const REG={'#talk':talkHTML,'#acct':acctHTML,'#news':newsHTML,'#sugg':suggHTML};
 function paintRegion(sel){
   const el=$(sel);if(!el)return;
   const ae=document.activeElement;
@@ -390,7 +384,7 @@ function paintRegion(sel){
   el.innerHTML=REG[sel]();
   if(aid){const n=document.getElementById(aid);if(n)n.focus({preventScroll:true});}
 }
-function paintRegions(){paintRegion('#mine');paintRegion('#talk');}
+function paintRegions(){paintRegion('#talk');}
 function flush(){if(ptr)return;for(const s of [...pend])paintRegion(s);}
 // Repaints the account area even while one of its fields has focus, then focuses a field.
 function paintAcct(focusId){
@@ -430,14 +424,14 @@ function setFormState(){
   }
   n.innerHTML=note;n.hidden=ok;
 }
-// The form stays folded behind one button until someone opens it, so readers go straight from my view to everyone's reasoning.
+// The form stays folded behind one button until someone opens it, so readers go straight to everyone's reasoning.
 function formOpen(){return S.open===S.sel||!!S.f[S.sel];}
 function addHTML(){
   if(S.dbState!=='ok'||!S.got||!S.authReady)return '';
-  const q=QI[S.sel],o=isOwner(),sv=saved();
+  const q=QI[S.sel],sv=saved();
   if(!S.me)return '<div class="arow"><button class="btn" type="button" data-signin="1" data-open="1">Add your position</button><span class="small">Sign in with Google to add yours. Reading doesn’t need an account.</span></div>';
-  const label=o?(sv?'Edit my view':'Set my view'):(sv?'Edit your position':'Add your position');
-  const cur=sv&&!o?`<span>Your position: <b>${q.o[sv.s]}</b></span>`:'';
+  const label=sv?'Edit your position':'Add your position';
+  const cur=sv?`<span>Your position: <b>${q.o[sv.s]}</b></span>`:'';
   const msg=S.addMsg?`<span class="small" role="status">${esc(S.addMsg)}</span>`:'';
   return `<div class="arow">${cur}<button class="btn${sv?' alt':''}" type="button" id="addpos">${label}</button>${msg}</div>`;
 }
@@ -457,13 +451,12 @@ function status(){
   else{
     const n=Object.keys(S.people).filter(u=>Object.keys(S.people[u].a).length).length;
     t=n?`${n} ${n===1?'person has':'people have'} added positions so far.`:'No positions yet.';
-    if(isOwner()){const k=Q.filter(q=>stance(S.me,q.id)!=null).length;t+=` You’ve set your view on ${k} of ${Q.length} questions.`;}
+    if(S.me){const k=Q.filter(q=>stance(S.me,q.id)!=null).length;t+=` You’ve added yours on ${k} of ${Q.length} questions.`;}
     if(S.failed)t+=' '+S.failed;
   }
   $('#status').textContent=t;
 }
 function refresh(){
-  if(S.builtOwner!==isOwner()&&!S.f[S.sel])buildDetail();
   syncSugg();syncAcc();
   paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');status();followLink();
 }
@@ -579,7 +572,7 @@ async function post(b){
     await F.setDoc(qref(qid),{r:{[S.me]:{[rid]:{to,x:x.slice(0,2000),k:false,t:F.serverTimestamp()}}},last:rid},{merge:true});
     S.drafts[key]='';
     if(to!==null&&S.reply===to){S.reply=null;S.sug=false;}
-    const a=document.activeElement;if(a&&a.closest&&a.closest('#talk,#mine'))a.blur();
+    const a=document.activeElement;if(a&&a.closest&&a.closest('#talk'))a.blur();
     paintRegions();
   }catch(e){if(b.isConnected)b.disabled=false;if(cm&&cm.isConnected)cm.textContent=errText(e);}
 }
