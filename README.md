@@ -66,7 +66,7 @@ Until all four variables below are set, the daily job does nothing.
 2. **Service account.** In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts), pick the Firebase project and create a service account with two roles: **Cloud Datastore User** and **Firebase Authentication Viewer**. Under its **Keys** tab, add a **JSON** key. Don’t use the Firebase Admin SDK key: it can do far more.
 3. **Vercel.** Add these, for **Production** only and marked **Sensitive**, then redeploy:
    - `RESEND_API_KEY`
-   - `EMAIL_FROM`: like `AI safety’s open questions <replies@your-domain.org>`
+   - `EMAIL_FROM`: like `AI safety debates <replies@aisafetydebates.org>`
    - `MAILER_SERVICE_ACCOUNT`: the whole contents of the JSON key file (then delete the file)
    - `CRON_SECRET`: a long random password of at least 32 letters and numbers. It also signs unsubscribe links, so changing it breaks the links in emails already sent.
 4. **First run.** Under **Settings → Cron Jobs** in Vercel, press **Run**. The first run only records the start time, so nobody is emailed about older replies. Later runs send emails; the job’s log shows how many.
