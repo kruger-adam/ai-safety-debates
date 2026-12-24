@@ -128,9 +128,10 @@ function heldSince(a){return a.h.length?a.h[0].t:a.f&&a.f>=TRACKED?a.f:a.t;}
 function changesHTML(u,q){
   const a=S.people[u].a[q.id];if(!a.h.length)return '';
   const at=(s,t)=>`<b>${q.o[s]}</b>${t?` (${when(t)})`:''}`;
-  return `<div class="chgs"><h4>${a.h.length===1?'Change of view':'Changes of view'}</h4><ul>${a.h.map(c=>{
+  const who=u===ownerId()?'my':u===S.me?'your':'their';
+  return `<div class="chgs"><h4>How ${who} view changed</h4><ul>${a.h.map(c=>{
     const m=c.r&&S.msgs.find(m=>m.q===q.id&&mkey(m)===c.r);
-    return `<li><p>${at(c.s,c.b)} → ${at(c.n,c.t)}</p>${c.x?`<p class="tx">${esc(c.x)}</p>`:''}${m?`<button type="button" class="linkbtn sm" id="hc-${safe(u)}-${safe(c.id)}" data-jump="m-${safe(m.by)}-${safe(m.id)}">Credits ${m.by===S.me?'your':esc(nm(m.by))+'’s'} reply</button>`:''}${u===S.me&&S.live?`<button type="button" class="linkbtn sm" id="hd-${safe(c.id)}" data-hdel="${esc(c.id)}">Remove</button>`:''}</li>`;}).join('')}</ul></div>`;
+    return `<li><p>${at(c.s,c.b)} → ${at(c.n,c.t)}</p>${c.x?`<p class="tx"><span class="cl">What changed ${who} mind:</span> ${esc(c.x)}</p>`:''}${m?`<button type="button" class="linkbtn sm" id="hc-${safe(u)}-${safe(c.id)}" data-jump="m-${safe(m.by)}-${safe(m.id)}">Credits ${m.by===S.me?'your':esc(nm(m.by))+'’s'} reply</button>`:''}${u===S.me&&S.live?`<button type="button" class="linkbtn sm" id="hd-${safe(c.id)}" data-hdel="${esc(c.id)}">Remove</button>`:''}</li>`;}).join('')}</ul></div>`;
 }
 async function delChange(b){
   if(!canPost()||!arm(b))return;
@@ -246,13 +247,13 @@ function mineHTML(){
     const tx=S.got?(isOwner()?'Use “Set my view” below and it will show here.':'I haven’t recorded my view on this one yet.'):'';
     return `<div class="mine"><p class="lab">My view</p><p class="st">${st}</p>${tx?`<p class="tx">${tx}</p>`:''}</div>`;
   }
-  return `<div class="mine" id="p-${safe(own)}"><p class="lab">My view${a.t?' · updated '+when(a.t):''}</p><p class="st">${q.o[a.s]}</p>${a.w?`<p class="tx">${esc(a.w)}</p>`:''}${a.u?`<h4>What would change my mind</h4><p class="tx">${OPEN}</p>${sugBtn(own)}`:a.c?`<h4>What would change my mind</h4><p class="tx">${esc(a.c)}</p>`:''}${changesHTML(own,q)}</div>${threadHTML(own,q)}`;
+  return `<div class="mine" id="p-${safe(own)}"><p class="lab">My view${a.t?' · updated '+when(a.t):''}</p><p class="st">${q.o[a.s]}</p>${a.w?`<h4>My main reasons</h4><p class="tx">${esc(a.w)}</p>`:''}${a.u?`<h4>What would change my mind</h4><p class="tx">${OPEN}</p>${sugBtn(own)}`:a.c?`<h4>What would change my mind</h4><p class="tx">${esc(a.c)}</p>`:''}${changesHTML(own,q)}</div>${threadHTML(own,q)}`;
 }
 function cardHTML(u,q){
   const a=S.people[u].a[q.id],ms=stance(ownerId(),q.id),dt=dated(a);
   let dist='';
   if(ms!=null){const d=Math.abs(a.s-ms);dist=d===0?'Same as my view':d===4?'Opposite of my view':`${d} ${d===1?'step':'steps'} from my view`;}
-  return `<article class="card" id="p-${safe(u)}"><div class="who"><b>${esc(nm(u))}</b><span class="pill">${q.o[a.s]}</span>${dist?`<span class="dist">${dist}</span>`:''}${dt?`<span class="dist">${dt}</span>`:''}</div>${a.w?`<p class="tx">${esc(a.w)}</p>`:'<p class="tx mut">No reasoning added.</p>'}${a.u?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${OPEN}</p>${sugBtn(u)}`:a.c?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${esc(a.c)}</p>`:''}${changesHTML(u,q)}${threadHTML(u,q)}</article>`;
+  return `<article class="card" id="p-${safe(u)}"><div class="who"><b>${esc(nm(u))}</b><span class="pill">${q.o[a.s]}</span>${dist?`<span class="dist">${dist}</span>`:''}${dt?`<span class="dist">${dt}</span>`:''}</div>${a.w?`<h4>Main reason</h4><p class="tx">${esc(a.w)}</p>`:'<p class="tx mut">No reasoning added.</p>'}${a.u?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${OPEN}</p>${sugBtn(u)}`:a.c?`<h4>What would change ${u===S.me?'your':'their'} mind</h4><p class="tx">${esc(a.c)}</p>`:''}${changesHTML(u,q)}${threadHTML(u,q)}</article>`;
 }
 function talkHTML(){
   if(!S.got)return `<p class="mut">${S.dbState==='none'||S.failed?'':'Loading discussion…'}</p>`;
