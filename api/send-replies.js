@@ -2,7 +2,7 @@
 // answered or been emailed about, unless they've turned emails off.
 import { Q } from '../src/questions.js';
 import { forYou, repliesIn } from '../src/replies.js';
-import { SITE, buildEmail, firebase, same } from '../lib/email.js';
+import { SITE, addresses, buildEmail, firebase, same } from '../lib/email.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const STOP_AFTER = 45 * 1000; // leave time to finish before Vercel's limit; anyone left over is emailed the next day
@@ -24,7 +24,7 @@ export async function GET(req) {
 }
 
 async function run({ key, from }) {
-  const { db, auth } = firebase();
+  const { db } = firebase();
   const began = Date.now();
   // The first run only notes when emails began, so nobody is emailed about replies from before that.
   const state = db.doc('mail/state');
@@ -60,10 +60,7 @@ async function run({ key, from }) {
   due.sort((a, b) => a.fresh.at(-1).t - b.fresh.at(-1).t); // longest wait first
 
   const address = {};
-  for (let i = 0; i < due.length; i += 100) {
-    const { users } = await auth.getUsers(due.slice(i, i + 100).map(({ uid }) => ({ uid })));
-    for (const u of users) if (u.email && u.emailVerified && !u.disabled) address[u.uid] = u.email;
-  }
+  for (let i = 0; i < due.length; i += 100) Object.assign(address, await addresses(due.slice(i, i + 100).map((d) => d.uid)));
 
   let sent = 0, failed = 0, inARow = 0, left = 0;
   for (const { uid, fresh } of due) {
