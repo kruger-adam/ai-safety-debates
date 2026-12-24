@@ -2,7 +2,7 @@
 
 Where people in AI safety stand on its open questions, and why. There are 18 questions: 13 came from a conference, where people disagreed on each one, and 5 were added since. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to. The page owner’s positions appear like anyone else’s.
 
-**Live:** https://ai-safety-debates.vercel.app
+**Live:** https://aisafetydebates.org
 
 ## How it works
 
@@ -24,7 +24,7 @@ Where people in AI safety stand on its open questions, and why. There are 18 que
 
 - **Page:** static HTML and JavaScript (`src/`), no framework
 - **Database and sign-in:** Firebase (Firestore and Google sign-in), on the free Spark plan
-- **Hosting:** Vercel, deployed automatically from `main`
+- **Hosting:** Vercel, deployed automatically from `main`. The main page at the old address, `ai-safety-debates.vercel.app`, redirects to `aisafetydebates.org` (`redirects` in `vercel.json`). Its other paths still work, so unsubscribe links in emails already sent don’t break
 - **Emails:** two Vercel functions (`api/`), one run daily by Vercel’s scheduler, sending through [Resend](https://resend.com)
 
 Each question is one Firestore document, so a visit costs about 20 reads however many people take part. The free plan allows 50,000 reads a day.

@@ -5,6 +5,14 @@
   "outputDirectory": "dist",
   "functions": { "api/send-replies.js": { "maxDuration": 60 } },
   "crons": [{ "path": "/api/send-replies", "schedule": "0 16 * * *" }],
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "ai-safety-debates.vercel.app" }],
+      "destination": "https://aisafetydebates.org/",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
