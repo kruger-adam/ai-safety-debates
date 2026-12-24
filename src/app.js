@@ -30,7 +30,7 @@ const Q=[
 ];
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},cx:{},ad:{},reply:null,sug:false,builtOwner:null,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,seen:null,sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -66,10 +66,57 @@ function dated(a){
 }
 function act(u,qid){let t=S.people[u].a[qid].t;for(const m of S.msgs)if(m.q===qid&&m.to===u&&m.t>t)t=m.t;return t;}
 
+// ---- New replies to you ----
+// A reply is for you if it's under your position, or if it's the position's author writing back in a thread
+// you had already posted in. It stops being new once you open it from the list, mark all as read, or post in
+// that thread after it. What you've read is kept in this browser only, so another device keeps its own count.
+function seen(){
+  if(S.seen&&S.seen.u===S.me)return S.seen;
+  let v=null;
+  try{v=JSON.parse(localStorage.getItem('seen:'+S.me));}catch(_){}
+  return S.seen={u:S.me,all:num(v&&v.all),ids:new Set(v&&Array.isArray(v.ids)?v.ids:[])};
+}
+function saveSeen(){
+  const v=S.seen;
+  try{localStorage.setItem('seen:'+v.u,JSON.stringify({all:v.all,ids:[...v.ids]}));}catch(_){}// storage off: lasts until reload
+}
+const mkey=m=>m.by+'/'+m.id;
+function news(){
+  if(!S.me||!S.got)return [];
+  const v=seen(),first={},last={},th=m=>m.q+'/'+m.to;
+  for(const m of S.msgs)if(m.by===S.me&&m.to){const k=th(m);first[k]=Math.min(first[k]||Infinity,m.t);last[k]=Math.max(last[k]||0,m.t);}
+  return S.msgs.filter(m=>{
+    if(!m.to||m.by===S.me||m.t<=v.all||v.ids.has(mkey(m)))return false;
+    const k=th(m);
+    return (m.to===S.me||(m.by===m.to&&first[k]<m.t))&&!(last[k]>m.t);
+  }).sort((a,b)=>b.t-a.t);
+}
+function newsHTML(){
+  const n=news();if(!n.length)return '';
+  return `<div class="news"><h2>${n.length} new ${n.length===1?'reply':'replies'} to you</h2><ul>${n.slice(0,5).map(m=>`<li><button type="button" class="linkbtn sm" id="n-${safe(m.by)}-${safe(m.id)}" data-news="${esc(m.id)}" data-by="${esc(m.by)}">${esc(nm(m.by))} on “${QI[m.q].t}”</button><span class="small">${esc(clip(m.x,90))}</span></li>`).join('')}</ul>${n.length>5?`<p class="small">And ${n.length-5} more</p>`:''}<button type="button" class="linkbtn sm" id="n-all">Mark all as read</button></div>`;
+}
+function openNews(d){
+  const m=S.msgs.find(x=>x.id===d.news&&x.by===d.by);if(!m)return;
+  seen().ids.add(mkey(m));saveSeen();
+  const a=document.activeElement;if(a)a.blur();
+  if(m.q!==S.sel){select(m.q);location.hash=m.q;}
+  refresh();
+  const id='m-'+safe(m.by)+'-'+safe(m.id),el=document.getElementById(id);
+  if(el){el.tabIndex=-1;el.focus({preventScroll:true});}
+  jump(id);
+}
+function readAll(){
+  const v=seen();
+  for(const m of news())v.all=Math.max(v.all,m.t);
+  saveSeen();refresh();
+}
+// Marked as read in another tab.
+addEventListener('storage',e=>{if(S.me&&(e.key===null||e.key==='seen:'+S.me)){S.seen=null;refresh();}});
+
 function paintList(){
   const ae=document.activeElement,aid=ae&&$('#list').contains(ae)?ae.id:'';
   let h='',g='';
-  const own=ownerId();
+  const own=ownerId(),nw=news();
   for(const q of Q){
     if(q.g!==g){if(g)h+='</ul>';g=q.g;h+=`<h2 class="gh">${g}</h2><ul>`;}
     const ms=stance(own,q.id),ys=S.me&&S.me!==own?stance(S.me,q.id):null;
@@ -79,6 +126,7 @@ function paintList(){
     let rm=!S.got?(S.dbState==='wait'&&!S.failed?'Loading…':''):(ms==null?'My view: not set yet':'Me: '+q.o[ms]);
     if(tot)rm+=` · ${tot} ${tot===1?'position':'positions'}`;
     if(nr)rm+=` · ${nr} ${nr===1?'reply':'replies'}`;
+    const nn=nw.filter(m=>m.q===q.id).length;if(nn)rm+=` <span class="new">${nn} new</span>`;
     const on=q.id===S.sel;
     h+=`<li><a class="row${on?' on':''}" id="r-${q.id}" href="#${q.id}"${on?' aria-current="true"':''}><span class="rt">${q.t}</span><span class="rm">${rm}</span><span class="hist" aria-hidden="true">${c.map((n,i)=>`<i class="${i===ms?'m':''}${i===ys?' y':''}"><b style="height:${n?Math.max(14,Math.round(n/mx*100)):0}%"></b></i>`).join('')}</span></a></li>`;
   }
@@ -130,7 +178,7 @@ function paintSpec(){
 function msgHTML(m){
   const q=QI[m.q],s=stance(m.by,m.q),own=ownerId();
   const del=S.live&&S.me&&(m.by===S.me||isOwner());
-  return `<div class="msg" id="m-${safe(m.by)}-${safe(m.id)}"><p class="meta"><b>${esc(nm(m.by))}</b>${m.by===own?'<span class="au">author</span>':''}${s!=null?`<span class="pill">${q.o[s]}</span>`:''}<span>${when(m.t)}</span>${m.k==='c'?'<span class="crux">Possible root</span>':''}</p><p class="tx">${esc(m.x)}</p>${del?`<button type="button" class="linkbtn sm" id="d-${safe(m.by)}-${safe(m.id)}" data-del="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button>`:''}</div>`;
+  return `<div class="msg" id="m-${safe(m.by)}-${safe(m.id)}"><p class="meta"><b>${esc(nm(m.by))}</b>${m.by===own?'<span class="au">author</span>':''}${s!=null?`<span class="pill">${q.o[s]}</span>`:''}<span>${when(m.t)}</span>${m.k==='c'?'<span class="crux">Possible root</span>':''}${news().includes(m)?'<span class="new">New</span>':''}</p><p class="tx">${esc(m.x)}</p>${del?`<button type="button" class="linkbtn sm" id="d-${safe(m.by)}-${safe(m.id)}" data-del="${esc(m.id)}" data-by="${esc(m.by)}">Remove</button>`:''}</div>`;
 }
 function composer(key,label,ph){
   const id=safe(key);
@@ -280,7 +328,7 @@ async function delSugg(b){
   catch(e){if(b.isConnected){b.disabled=false;delete b.dataset.armed;b.textContent=errText(e);}}
 }
 
-const REG={'#mine':mineHTML,'#talk':talkHTML,'#acct':acctHTML,'#sugg':suggHTML};
+const REG={'#mine':mineHTML,'#talk':talkHTML,'#acct':acctHTML,'#news':newsHTML,'#sugg':suggHTML};
 function paintRegion(sel){
   const el=$(sel);if(!el)return;
   const ae=document.activeElement;
@@ -364,7 +412,7 @@ function status(){
 function refresh(){
   if(S.builtOwner!==isOwner()&&!S.f[S.sel])buildDetail();
   syncSugg();
-  paintRegion('#acct');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');status();
+  paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');status();
 }
 function select(id,scroll){
   if(!has(id)||(id===S.sel&&$('#dq')))return;
@@ -550,6 +598,8 @@ document.addEventListener('click',e=>{
   else if(t.id==='imp-go')doImport();
   else if(d.go!=null)jump('p-'+safe(d.go));
   else if(d.jump)jump(d.jump);
+  else if(d.news)openNews(d);
+  else if(t.id==='n-all')readAll();
   else if(d.reply!=null||d.suggest!=null){S.reply=d.reply!=null?d.reply:d.suggest;S.sug=d.suggest!=null;paintRegions();const ta=document.getElementById('t-'+safe('r:'+S.sel+':'+S.reply));if(ta)ta.focus();}
   else if(d.cancel){S.reply=null;S.sug=false;paintRegions();}
   else if(d.post)post(t);
