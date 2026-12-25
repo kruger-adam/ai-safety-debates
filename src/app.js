@@ -1,4 +1,4 @@
-// AI safety’s open questions: page logic.
+// AI safety debates: page logic.
 // Positions and replies are stored in Cloud Firestore and people sign in with Google (Firebase).
 // config.js (written by build.mjs) holds the Firebase web settings. They are public by design:
 // firestore.rules controls who can change what.
