@@ -1,4 +1,4 @@
-# AI safety’s open questions
+# AI safety debates
 
 Where people in AI safety stand on its open questions, and why. There are 18 questions: 13 came from a conference, where people disagreed on each one, and 5 were added since. Visitors add where they stand and why, then reply to each other to work out what a disagreement really comes down to. The page owner’s positions appear like anyone else’s.
 
