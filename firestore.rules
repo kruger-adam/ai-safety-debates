@@ -11,6 +11,9 @@ rules_version = '2';
 //                   mod:  author whose reply the page owner is removing
 //   meta/names      { <uid>: display name }
 //   meta/site       { owner: <uid> }   set by hand in the Firebase console
+//   meta/gifts      { n: <count> }     how many people have picked an org for a $20 donation (at most 50)
+//   d/{uid}         {o, q, t}   the org this person picked, a question they gave reasoning on, and when; only they
+//                   and the page owner can read it
 //   s/{uid}         i: { <id>: {x, w, t} }   questions this person suggested adding; only they and the page owner can read them
 //                   last: id of the suggestion just added
 //   u/{uid}         {all, ids, off}   what this person has read and whether reply emails are off; only they can read it
@@ -135,6 +138,30 @@ service cloud.firestore {
         && after().size() <= 20000;
     }
 
+    // Donation picks: once someone has a position with reasoning, they can name one org, for good. Each pick is
+    // saved together with adding one to the public count, which is what holds the total to 50.
+    function giftDoc() { return /databases/$(database)/documents/meta/gifts; }
+    function pickDoc() { return /databases/$(database)/documents/d/$(me()); }
+    function gaveReason(qid) {
+      return get(/databases/$(database)/documents/q/$(qid)).data.get('a', {}).get(me(), {}).get('w', '').size() > 0;
+    }
+    match /meta/gifts {
+      allow create, update: if signedIn()
+        && after().keys().hasOnly(['n'])
+        && after().n == before().get('n', 0) + 1 && after().n <= 50
+        && !exists(pickDoc()) && existsAfter(pickDoc());
+    }
+    match /d/{uid} {
+      allow read: if signedIn() && (me() == uid || isOwner());
+      allow create: if signedIn() && me() == uid
+        && after().keys().hasOnly(['o', 'q', 't']) && after().keys().hasAll(['o', 'q', 't'])
+        && after().o is string && after().o.size() >= 2 && after().o.size() <= 200
+        && after().q is string && after().q.matches('[a-z0-9-]{1,40}')
+        && after().t == request.time
+        && gaveReason(after().q)
+        && getAfter(giftDoc()).data.n == (exists(giftDoc()) ? get(giftDoc()).data.n : 0) + 1;
+    }
+
     // Suggested questions: one document per person, readable only by that person and the page owner.
     // A person can add one suggestion at a time (named in `last`, up to 20 kept) or remove their own.
     // The page owner can remove anyone's suggestions but not add or change them.
@@ -176,6 +203,6 @@ service cloud.firestore {
     }
 
     // meta/site holds who the page owner is. Set it in the Firebase console: no rule lets the site
-    // write it, and nothing else can be written under meta/.
+    // write it, and only names and gifts (above) can be written under meta/.
   }
 }
