@@ -78,6 +78,7 @@ input[type=text],input[type=email]{font:inherit;font-size:16px;padding:9px 12px;
 .you{border:2px solid var(--ln);background:var(--soft);padding:clamp(16px,2.5vw,24px);margin:24px 0 0}
 .addbar{border:2px solid var(--ln);background:var(--soft);padding:14px clamp(16px,2.5vw,24px);margin:24px 0 0}
 .addbar .small{margin:0}
+.addbar .gn{margin:10px 0 0;font-size:15px}
 .detail .you h3{margin:0 0 4px}
 .small{font-size:14px;color:var(--mut);margin:0 0 12px}
 .opts{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:2px solid var(--ln);background:var(--bg)}
@@ -128,6 +129,10 @@ select{display:block;width:100%;font:inherit;font-size:16px;min-height:44px;padd
 .linkbtn.sm{font-size:14px;min-height:32px;padding:4px 0}
 .hl{outline:3px solid var(--em);outline-offset:4px}
 .foot{padding:20px max(5vw,16px) 40px;font-size:14px;color:var(--mut)}
+.gift{border:2px solid var(--ln);border-left:8px solid var(--em);background:var(--soft);padding:14px clamp(16px,2.5vw,24px);margin:16px 0 0}
+.detail .gift h3{margin:0 0 4px}
+.gift p{margin:0 0 4px;max-width:65ch}
+.gift input+.small{margin-top:8px}
 .sgcta{margin:20px 0 0;font-size:15px}
 .sugg{padding:clamp(24px,3vw,40px) max(5vw,16px) 8px}
 .sugg>div{max-width:1240px;margin:0 auto}
@@ -169,6 +174,7 @@ select{display:block;width:100%;font:inherit;font-size:16px;min-height:44px;padd
 <h1>Debating how to make AI go well</h1>
 <div class="intro">
 <p class="lede">A site for surfacing disagreements and building consensus on how to make AI go well</p>
+<p class="lede" id="giftline">Add your position and reasoning on at least one question, and I’ll personally donate $50 to an AI safety org of your choice (first 50 people).</p>
 </div>
 <div class="side">
 <div class="acct" id="acct"></div>
@@ -181,7 +187,8 @@ select{display:block;width:100%;font:inherit;font-size:16px;min-height:44px;padd
 <section class="detail" id="detail" aria-label="Selected question"></section>
 </main>
 <section class="sugg" aria-labelledby="sgh"><div id="sugg"></div></section>
-<footer class="foot"><p>Display names, positions, changes of view and replies are public. Suggested questions are seen only by Adam Kruger, who runs this site. Sign-in is with Google, and email addresses are never shown. If someone replies to you, you’ll get at most one email a day about it, and you can turn that off. You can change or remove your own posts and suggestions at any time.</p></footer>
+<section class="sugg" id="pickbox" aria-labelledby="pkh" hidden><div id="picks"></div></section>
+<footer class="foot"><p>Display names, positions, changes of view and replies are public. Suggested questions and donation picks are seen only by Adam Kruger, who runs this site. Sign-in is with Google, and email addresses are never shown. If someone replies to you, you’ll get at most one email a day about it, and you can turn that off. You can change or remove your own posts and suggestions at any time.</p></footer>
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body>

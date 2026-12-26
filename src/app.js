@@ -7,7 +7,7 @@ import {repliesIn,forYou,replyKey as mkey} from './replies.js';
 const CFG=window.SITE_CONFIG||{};
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''}};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''},gifts:0,gf:{key:'',unsub:null,ready:false,pick:'',all:[],err:'',busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -20,6 +20,7 @@ const pend=new Set();
 const MAX_REPLIES=50;
 const MAX_SUGG=20;
 const MAX_CHANGES=20;
+const MAX_GIFTS=50;// also in firestore.rules, which enforces it, and in the line in index.html
 // Changes of view are recorded from this date. A position first posted earlier may have moved before then, so
 // for those the last save, not the first post, is the earliest date we know the old stance was held.
 const TRACKED=Date.UTC(2026,11,25);
@@ -201,6 +202,7 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <h3 class="sh">Where people stand</h3>
 <div class="spec" id="spec"></div>
 <div class="addbar" id="addbar" hidden></div>
+<div id="gift"></div>
 <form class="you" id="you" novalidate hidden>
 <h3 id="yh">Where do you stand?</h3>
 <p class="small">Your display name and answer are public. If someone replies, you’ll get an email unless you turn that off at the top of the page.</p>
@@ -218,7 +220,7 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <p class="small" id="fnote" hidden></p>
 </form>
 <section id="talk" aria-label="Discussion"></section></div>`;
-  S.addH=null;fillForm();paintSpec();paintRegions();paintAdd();
+  S.addH=null;fillForm();paintSpec();paintRegions();paintAdd();paintRegion('#gift');
 }
 
 function paintSpec(){
@@ -374,7 +376,84 @@ async function delSugg(b){
   catch(e){if(b.isConnected){b.disabled=false;delete b.dataset.armed;b.textContent=errText(e);}}
 }
 
-const REG={'#talk':talkHTML,'#acct':acctHTML,'#news':newsHTML,'#sugg':suggHTML};
+// ---- Donation picks ----
+// The first 50 people to give reasoning on a question can each name an org for the page owner to donate $50 to.
+// Only they and the owner can read the pick (see firestore.rules); the count is public.
+// The question that qualifies someone: this one if they gave a reason here, otherwise any other.
+function reasonedOn(){
+  const p=S.me&&S.people[S.me];if(!p)return null;
+  return [S.sel,...Q.map(q=>q.id)].find(id=>p.a[id]&&p.a[id].w.trim())||null;
+}
+function skipped(){try{return localStorage.getItem('giftskip:'+S.me)==='1';}catch(_){return !!S.gf.skip;}}
+function setSkip(on){S.gf.skip=on;try{if(on)localStorage.setItem('giftskip:'+S.me,'1');else localStorage.removeItem('giftskip:'+S.me);}catch(_){}}
+function giftHTML(){
+  const g=S.gf;
+  if(!canPost()||isOwner()||!g.ready)return '';
+  if(g.pick)return g.msg?`<div class="gift"><p role="status">${esc(g.msg)}</p></div>`:'';
+  if(S.gifts>=MAX_GIFTS)return g.msg?`<div class="gift"><p role="status">${esc(g.msg)}</p></div>`:'';
+  if(!reasonedOn())return Object.keys(S.people[S.me].a).length?'<div class="gift"><p>Add your main reason to a position, and you can choose an AI safety org for me to donate $50 to.</p></div>':'';
+  if(skipped())return '<button type="button" class="linkbtn" id="gf-open">Choose an AI safety org for my $50 donation</button>';
+  return `<form class="gift" id="gff" novalidate><h3>Where should I donate $50?</h3><p>Thanks for adding your reasoning. Name an AI safety org and I, Adam Kruger, will donate $50 to it. It’s my own money, not my employer’s.</p><label class="fl" for="gf-o">AI safety org</label><input type="text" id="gf-o" data-draft="gift" maxlength="200" autocomplete="off" value="${esc(S.drafts.gift||'')}"><p class="small">Only I will see your choice, and you can’t change it after sending. If I can’t donate to your pick, I’ll ask you for another.</p><div class="act"><button class="btn" type="submit" id="gf-send"${g.busy?' disabled':''}>Send</button><button class="linkbtn" type="button" id="gf-skip">Skip</button>${g.msg?`<span class="small" role="status">${esc(g.msg)}</span>`:''}</div></form>`;
+}
+function picksHTML(){
+  const g=S.gf;if(!isOwner())return '';
+  const h=`<h2 id="pkh">Donation picks (${S.gifts} of ${MAX_GIFTS})</h2><p class="small">Orgs people chose for your $50 donations. Only you can see this list.</p>`;
+  if(g.err)return h+`<p class="mut">${esc(g.err)}</p>`;
+  if(!g.ready)return h+'<p class="mut">Loading picks…</p>';
+  return h+(g.all.length?`<ul class="sgl">${g.all.map(m=>`<li><p class="meta"><b>${esc(nm(m.by))}</b><span>${when(m.t)}</span></p><p class="tx">${esc(m.o)}</p>${has(m.q)?`<p class="small">Gave reasoning on <a href="#${m.q}">${QI[m.q].t}</a></p>`:''}</li>`).join('')}</ul>`:'<p class="mut">No picks yet.</p>');
+}
+// Owner: every pick. Anyone else signed in: only their own. If theirs can't be loaded, they aren't prompted.
+function syncGift(){
+  const g=S.gf,mode=!S.fb||!S.me||!S.gotM?'':isOwner()?'all':'mine',key=mode&&mode+':'+S.me;
+  if(key===g.key)return;
+  if(g.unsub)g.unsub();
+  Object.assign(g,{key,unsub:null,ready:false,pick:'',all:[],err:'',busy:false,msg:'',skip:false});S.drafts.gift='';
+  if(!key)return;
+  const {F,fs}=S.fb;
+  const read=d=>{const v=d.data({serverTimestamps:'estimate'})||{};return {by:d.id,o:str(v.o,200),q:str(v.q,40),t:millis(v.t)};};
+  if(mode==='all')g.unsub=F.onSnapshot(F.collection(fs,'d'),snap=>{
+    if(g.key!==key)return;
+    g.all=snap.docs.map(read).sort((a,b)=>b.t-a.t);g.ready=true;paintRegion('#picks');
+  },()=>{if(g.key!==key)return;g.err='Picks couldn’t be loaded. Reload the page to try again.';paintRegion('#picks');});
+  else g.unsub=F.onSnapshot(F.doc(fs,'d',S.me),d=>{
+    if(g.key!==key||(!d.exists()&&d.metadata.fromCache))return;
+    g.pick=d.exists()?read(d).o:'';g.ready=true;paintRegion('#gift');paintAdd();
+  },()=>{});
+}
+// Repaints the prompt even while its field has focus, then focuses an element.
+function paintGift(focusId){
+  const a=document.activeElement;if(a&&$('#gift').contains(a))a.blur();
+  paintRegion('#gift');
+  if(focusId){const n=document.getElementById(focusId);if(n)n.focus({preventScroll:true});}
+}
+async function sendGift(){
+  const g=S.gf,key=g.key,q=reasonedOn(),o=(S.drafts.gift||'').trim().slice(0,200);
+  if(!canPost()||!q||g.busy)return;
+  if(o.length<2){g.msg='Name an org first.';paintGift('gf-o');return;}
+  const {F,fs}=S.fb,count=F.doc(fs,'meta','gifts'),mine=F.doc(fs,'d',S.me);
+  g.busy=true;g.msg='Sending…';paintGift();
+  let msg='';
+  try{
+    const claim=()=>F.runTransaction(fs,async t=>{
+      const n=num((await t.get(count)).get('n'));
+      if(n>=MAX_GIFTS)return false;
+      t.set(count,{n:n+1});t.set(mine,{o,q,t:F.serverTimestamp()});
+      return true;
+    });
+    // If someone else's pick lands first, the rules refuse this one for its out-of-date count, so try again.
+    let ok;
+    for(let i=0;ok===undefined;i++){
+      try{ok=await claim();}
+      catch(e){if(i>=4||e.code!=='permission-denied')throw e;await new Promise(r=>setTimeout(r,200+Math.random()*400));}
+    }
+    if(g.key!==key)return;
+    if(ok){g.pick=o;S.drafts.gift='';msg=`Thanks! I’ll donate $50 to ${o}.`;}
+    else{S.gifts=MAX_GIFTS;msg=`Sorry, all ${MAX_GIFTS} donations were claimed before yours was sent.`;}
+  }catch(e){if(g.key!==key)return;msg=errText(e);}
+  g.busy=false;g.msg=msg;paintGift(g.pick?'addpos':'gf-send');
+}
+
+const REG={'#talk':talkHTML,'#acct':acctHTML,'#news':newsHTML,'#sugg':suggHTML,'#gift':giftHTML,'#picks':picksHTML};
 function paintRegion(sel){
   const el=$(sel);if(!el)return;
   const ae=document.activeElement;
@@ -426,14 +505,19 @@ function setFormState(){
 }
 // The form stays folded behind one button until someone opens it, so readers go straight to everyone's reasoning.
 function formOpen(){return S.open===S.sel||!!S.f[S.sel];}
+// Reminds people of the donation offer until they've added a position. After that, giftHTML takes over.
+function giftNote(){
+  if(S.gifts>=MAX_GIFTS||(S.me&&(isOwner()||!S.gf.ready||S.gf.pick||(S.people[S.me]&&Object.keys(S.people[S.me].a).length))))return '';
+  return '<p class="gn">Add your reasoning and I’ll donate $50 to an AI safety org you choose.</p>';
+}
 function addHTML(){
   if(S.dbState!=='ok'||!S.got||!S.authReady)return '';
   const q=QI[S.sel],sv=saved();
-  if(!S.me)return '<div class="arow"><button class="btn" type="button" data-signin="1" data-open="1">Add your position</button><span class="small">Sign in with Google to add yours. Reading doesn’t need an account.</span></div>';
+  if(!S.me)return '<div class="arow"><button class="btn" type="button" data-signin="1" data-open="1">Add your position</button><span class="small">Sign in with Google to add yours. Reading doesn’t need an account.</span></div>'+giftNote();
   const label=sv?'Edit your position':'Add your position';
   const cur=sv?`<span>Your position: <b>${q.o[sv.s]}</b></span>`:'';
   const msg=S.addMsg?`<span class="small" role="status">${esc(S.addMsg)}</span>`:'';
-  return `<div class="arow">${cur}<button class="btn${sv?' alt':''}" type="button" id="addpos">${label}</button>${msg}</div>`;
+  return `<div class="arow">${cur}<button class="btn${sv?' alt':''}" type="button" id="addpos">${label}</button>${msg}</div>${giftNote()}`;
 }
 function paintAdd(focus){
   const bar=$('#addbar'),f=$('#you');if(!bar||!f)return;
@@ -457,8 +541,10 @@ function status(){
   $('#status').textContent=t;
 }
 function refresh(){
-  syncSugg();syncAcc();
-  paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');status();followLink();
+  syncSugg();syncAcc();syncGift();
+  $('#pickbox').hidden=!isOwner();
+  if(S.gifts>=MAX_GIFTS)$('#giftline').textContent=`All ${MAX_GIFTS} of my $50 donations to AI safety orgs have been claimed. Thank you to everyone who took part!`;
+  paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');paintRegion('#gift');paintRegion('#picks');status();followLink();
 }
 function select(id,scroll){
   if(!has(id)||(id===S.sel&&$('#dq')))return;
@@ -529,7 +615,7 @@ async function savePos(){
   try{
     await F.setDoc(qref(qid),doc,{merge:true});
     delete S.f[qid];
-    if(S.sel===qid&&msg.isConnected)closeForm('Saved.');
+    if(S.sel===qid&&msg.isConnected){closeForm('Saved.');paintRegion('#gift');if($('#gff'))$('#gff').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});}
   }catch(e){if(msg.isConnected)msg.textContent=errText(e);}
   finally{if(b.isConnected)b.disabled=!canPost();}
 }
@@ -637,6 +723,8 @@ document.addEventListener('click',e=>{
   else if(d.sgopen)openSugg();
   else if(t.id==='sg-cancel')closeSugg();
   else if(d.sgdel)delSugg(t);
+  else if(t.id==='gf-skip'){setSkip(true);S.gf.msg='';paintGift('gf-open');}
+  else if(t.id==='gf-open'){setSkip(false);paintGift('gf-o');}
   else if(t.id==='addpos')openForm();
   else if(t.id==='fclose')closeForm();
   else if(t.id==='signout')signOutNow();
@@ -670,6 +758,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
   if(e.target.id==='you'){e.preventDefault();savePos();}
   else if(e.target.id==='sgf'){e.preventDefault();sendSugg();}
+  else if(e.target.id==='gff'){e.preventDefault();sendGift();}
 });
 addEventListener('hashchange',()=>{select(readHash(),true);followLink();});
 
@@ -701,12 +790,13 @@ async function connect(){
     rebuild();refresh();
   },fail);
   F.onSnapshot(F.collection(fs,'meta'),snap=>{
-    let names={},owner=null;
+    let names={},owner=null,gifts=0;
     for(const d of snap.docs){
       if(d.id==='names')names=d.data()||{};
       else if(d.id==='site'){const o=(d.data()||{}).owner;owner=typeof o==='string'?o:null;}
+      else if(d.id==='gifts')gifts=num((d.data()||{}).n);
     }
-    S.names=names;S.owner=owner;S.gotM=true;if(!snap.metadata.fromCache)S.liveM=true;
+    S.names=names;S.owner=owner;S.gifts=gifts;S.gotM=true;if(!snap.metadata.fromCache)S.liveM=true;
     rebuild();refresh();
   },fail);
   refresh();
