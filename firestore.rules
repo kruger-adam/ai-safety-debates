@@ -11,7 +11,8 @@ rules_version = '2';
 //                   mod:  author whose reply the page owner is removing
 //   meta/names      { <uid>: display name }
 //   meta/site       { owner: <uid> }   set by hand in the Firebase console
-//   meta/gifts      { n: <count> }     how many people have picked an org for a $50 donation (at most 50)
+//   meta/gifts      { n: <count>, p: { <uid>: {o, t} } }   how many people have picked an org for a $50 donation
+//                   (at most 50), and the picks shown on the site. Picks made before they were public are only counted
 //   d/{uid}         {o, q, t}   the org this person picked, a question they gave reasoning on, and when; only they
 //                   and the page owner can read it
 //   s/{uid}         i: { <id>: {x, w, t} }   questions this person suggested adding; only they and the page owner can read them
@@ -145,11 +146,27 @@ service cloud.firestore {
     function gaveReason(qid) {
       return get(/databases/$(database)/documents/q/$(qid)).data.get('a', {}).get(me(), {}).get('w', '').size() > 0;
     }
+    // The public copy must match the pick saved in d/. The page owner can take a pick off the public list.
+    function publicPicksOk() {
+      let d = newMap('p').diff(oldMap('p'));
+      return d.changedKeys().size() == 0 && d.removedKeys().size() == 0
+        && (d.addedKeys().size() == 0
+            || (d.addedKeys().hasOnly([me()])
+                && newMap('p')[me()].keys().hasOnly(['o', 't'])
+                && newMap('p')[me()].o == getAfter(pickDoc()).data.o
+                && newMap('p')[me()].t == request.time));
+    }
+    function onlyRemovesPicks() {
+      let d = newMap('p').diff(oldMap('p'));
+      return after().get('n', 0) == before().get('n', 0)
+        && d.addedKeys().size() == 0 && d.changedKeys().size() == 0;
+    }
     match /meta/gifts {
       allow create, update: if signedIn()
-        && after().keys().hasOnly(['n'])
-        && after().n == before().get('n', 0) + 1 && after().n <= 50
-        && !exists(pickDoc()) && existsAfter(pickDoc());
+        && after().keys().hasOnly(['n', 'p']) && newMap('p') is map
+        && ((after().n == before().get('n', 0) + 1 && after().n <= 50
+             && !exists(pickDoc()) && existsAfter(pickDoc()) && publicPicksOk())
+            || (onlyRemovesPicks() && isOwner()));
     }
     match /d/{uid} {
       allow read: if signedIn() && (me() == uid || isOwner());

@@ -7,7 +7,7 @@ import {repliesIn,forYou,replyKey as mkey} from './replies.js';
 const CFG=window.SITE_CONFIG||{};
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''},gifts:0,gf:{key:'',unsub:null,ready:false,pick:'',all:[],err:'',busy:false,msg:''}};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''},gifts:0,picks:[],gf:{key:'',unsub:null,ready:false,pick:'',all:[],err:'',busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -378,7 +378,7 @@ async function delSugg(b){
 
 // ---- Donation picks ----
 // The first 50 people to give reasoning on a question can each name an org for the page owner to donate $50 to.
-// Only they and the owner can read the pick (see firestore.rules); the count is public.
+// Picks are public, in meta/gifts. Any made before that changed are only in d/, which just that person and the owner can read.
 // The question that qualifies someone: this one if they gave a reason here, otherwise any other.
 function reasonedOn(){
   const p=S.me&&S.people[S.me];if(!p)return null;
@@ -386,6 +386,12 @@ function reasonedOn(){
 }
 function skipped(){try{return localStorage.getItem('giftskip:'+S.me)==='1';}catch(_){return !!S.gf.skip;}}
 function setSkip(on){S.gf.skip=on;try{if(on)localStorage.setItem('giftskip:'+S.me,'1');else localStorage.removeItem('giftskip:'+S.me);}catch(_){}}
+// Orgs others have picked, each listed once.
+function ideas(){
+  const o=new Map();for(const p of S.picks){const k=p.o.trim().toLowerCase();if(!o.has(k))o.set(k,p.o.trim());}
+  const v=[...o.values()];
+  return v.length?`<p class="tx">Chosen so far: ${esc(v.slice(0,8).join(', '))}${v.length>8?` and ${v.length-8} more`:''}</p>`:'';
+}
 function giftHTML(){
   const g=S.gf;
   if(!canPost()||isOwner()||!g.ready)return '';
@@ -393,14 +399,15 @@ function giftHTML(){
   if(S.gifts>=MAX_GIFTS)return g.msg?`<div class="gift"><p role="status">${esc(g.msg)}</p></div>`:'';
   if(!reasonedOn())return Object.keys(S.people[S.me].a).length?'<div class="gift"><p>Add your main reason to a position, and you can choose an AI safety org for me to donate $50 to.</p></div>':'';
   if(skipped())return '<button type="button" class="linkbtn" id="gf-open">Choose an AI safety org for my $50 donation</button>';
-  return `<form class="gift" id="gff" novalidate><h3>Where should I donate $50?</h3><p>Thanks for adding your reasoning. Name an AI safety org and I, Adam Kruger, will donate $50 to it. It’s my own money, not my employer’s.</p><label class="fl" for="gf-o">AI safety org</label><input type="text" id="gf-o" data-draft="gift" maxlength="200" autocomplete="off" value="${esc(S.drafts.gift||'')}"><p class="small">Only I will see your choice, and you can’t change it after sending. If I can’t donate to your pick, I’ll ask you for another.</p><div class="act"><button class="btn" type="submit" id="gf-send"${g.busy?' disabled':''}>Send</button><button class="linkbtn" type="button" id="gf-skip">Skip</button>${g.msg?`<span class="small" role="status">${esc(g.msg)}</span>`:''}</div></form>`;
+  return `<form class="gift" id="gff" novalidate><h3>Where should I donate $50?</h3><p>Thanks for adding your reasoning. Name an AI safety org and I, Adam Kruger, will personally donate $50 to it on your behalf.</p><p>Your donation choice will be public on this site, for others to get inspiration on where to donate to.</p>${ideas()}<label class="fl" for="gf-o">AI safety org</label><input type="text" id="gf-o" data-draft="gift" maxlength="200" autocomplete="off" value="${esc(S.drafts.gift||'')}"><p class="small">It will show with your display name, and you can’t change it after sending. If I can’t donate to your pick, I’ll ask you for another.</p><div class="act"><button class="btn" type="submit" id="gf-send"${g.busy?' disabled':''}>Send</button><button class="linkbtn" type="button" id="gf-skip">Skip</button>${g.msg?`<span class="small" role="status">${esc(g.msg)}</span>`:''}</div></form>`;
 }
 function picksHTML(){
-  const g=S.gf;if(!isOwner())return '';
-  const h=`<h2 id="pkh">Donation picks (${S.gifts} of ${MAX_GIFTS})</h2><p class="small">Orgs people chose for your $50 donations. Only you can see this list.</p>`;
+  const g=S.gf;
+  if(!isOwner())return S.picks.length?`<h2 id="pkh">Where people chose to donate</h2><p class="small">I’m personally donating $50 to an AI safety org on behalf of each person here.</p><ul class="sgl">${S.picks.map(m=>`<li><p class="meta"><b>${esc(nm(m.by))}</b><span>${when(m.t)}</span></p><p class="tx">${esc(m.o)}</p></li>`).join('')}</ul>`:'';
+  const h=`<h2 id="pkh">Donation picks (${S.gifts} of ${MAX_GIFTS})</h2><p class="small">Orgs people chose for your $50 donations. Visitors see the names and orgs here too. “Remove” takes a pick off the public list, but you’ll still see it.</p>`;
   if(g.err)return h+`<p class="mut">${esc(g.err)}</p>`;
   if(!g.ready)return h+'<p class="mut">Loading picks…</p>';
-  return h+(g.all.length?`<ul class="sgl">${g.all.map(m=>`<li><p class="meta"><b>${esc(nm(m.by))}</b><span>${when(m.t)}</span></p><p class="tx">${esc(m.o)}</p>${has(m.q)?`<p class="small">Gave reasoning on <a href="#${m.q}">${QI[m.q].t}</a></p>`:''}</li>`).join('')}</ul>`:'<p class="mut">No picks yet.</p>');
+  return h+(g.all.length?`<ul class="sgl">${g.all.map(m=>`<li><p class="meta"><b>${esc(nm(m.by))}</b><span>${when(m.t)}</span></p><p class="tx">${esc(m.o)}</p>${has(m.q)?`<p class="small">Gave reasoning on <a href="#${m.q}">${QI[m.q].t}</a></p>`:''}${S.picks.some(p=>p.by===m.by)?`<button type="button" class="linkbtn sm" id="pk-${safe(m.by)}" data-pkdel="${esc(m.by)}">Remove</button>`:'<p class="small">Not on the public list</p>'}</li>`).join('')}</ul>`:'<p class="mut">No picks yet.</p>');
 }
 // Owner: every pick. Anyone else signed in: only their own. If theirs can't be loaded, they aren't prompted.
 function syncGift(){
@@ -426,6 +433,13 @@ function paintGift(focusId){
   paintRegion('#gift');
   if(focusId){const n=document.getElementById(focusId);if(n)n.focus({preventScroll:true});}
 }
+async function hidePick(b){
+  if(!isOwner()||!arm(b))return;
+  const {F,fs}=S.fb;
+  b.disabled=true;
+  try{await F.updateDoc(F.doc(fs,'meta','gifts'),new F.FieldPath('p',b.dataset.pkdel),F.deleteField());}
+  catch(e){if(b.isConnected){b.disabled=false;delete b.dataset.armed;b.textContent=errText(e);}}
+}
 async function sendGift(){
   const g=S.gf,key=g.key,q=reasonedOn(),o=(S.drafts.gift||'').trim().slice(0,200);
   if(!canPost()||!q||g.busy)return;
@@ -437,7 +451,7 @@ async function sendGift(){
     const claim=()=>F.runTransaction(fs,async t=>{
       const n=num((await t.get(count)).get('n'));
       if(n>=MAX_GIFTS)return false;
-      t.set(count,{n:n+1});t.set(mine,{o,q,t:F.serverTimestamp()});
+      t.set(count,{n:n+1,p:{[S.me]:{o,t:F.serverTimestamp()}}},{merge:true});t.set(mine,{o,q,t:F.serverTimestamp()});
       return true;
     });
     // If someone else's pick lands first, the rules refuse this one for its out-of-date count, so try again.
@@ -447,7 +461,7 @@ async function sendGift(){
       catch(e){if(i>=4||e.code!=='permission-denied')throw e;await new Promise(r=>setTimeout(r,200+Math.random()*400));}
     }
     if(g.key!==key)return;
-    if(ok){g.pick=o;S.drafts.gift='';msg=`Thanks! I’ll donate $50 to ${o}.`;}
+    if(ok){g.pick=o;S.drafts.gift='';msg=`Thanks! I’ll donate $50 to ${o} on your behalf.`;}
     else{S.gifts=MAX_GIFTS;msg=`Sorry, all ${MAX_GIFTS} donations were claimed before yours was sent.`;}
   }catch(e){if(g.key!==key)return;msg=errText(e);}
   g.busy=false;g.msg=msg;paintGift(g.pick?'addpos':'gf-send');
@@ -542,7 +556,7 @@ function status(){
 }
 function refresh(){
   syncSugg();syncAcc();syncGift();
-  $('#pickbox').hidden=!isOwner();
+  $('#pickbox').hidden=!isOwner()&&!S.picks.length;
   if(S.gifts>=MAX_GIFTS)$('#giftline').textContent=`All ${MAX_GIFTS} of my $50 donations to AI safety orgs have been claimed. Thank you to everyone who took part!`;
   paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');paintRegion('#gift');paintRegion('#picks');status();followLink();
 }
@@ -723,6 +737,7 @@ document.addEventListener('click',e=>{
   else if(d.sgopen)openSugg();
   else if(t.id==='sg-cancel')closeSugg();
   else if(d.sgdel)delSugg(t);
+  else if(d.pkdel)hidePick(t);
   else if(t.id==='gf-skip'){setSkip(true);S.gf.msg='';paintGift('gf-open');}
   else if(t.id==='gf-open'){setSkip(false);paintGift('gf-o');}
   else if(t.id==='addpos')openForm();
@@ -790,13 +805,17 @@ async function connect(){
     rebuild();refresh();
   },fail);
   F.onSnapshot(F.collection(fs,'meta'),snap=>{
-    let names={},owner=null,gifts=0;
+    let names={},owner=null,gifts=0,picks=[];
     for(const d of snap.docs){
       if(d.id==='names')names=d.data()||{};
       else if(d.id==='site'){const o=(d.data()||{}).owner;owner=typeof o==='string'?o:null;}
-      else if(d.id==='gifts')gifts=num((d.data()||{}).n);
+      else if(d.id==='gifts'){
+        const v=d.data({serverTimestamps:'estimate'})||{},p=v.p&&typeof v.p==='object'?v.p:{};
+        gifts=num(v.n);
+        picks=Object.keys(p).map(u=>({by:u,o:str(p[u]&&p[u].o,200),t:millis(p[u]&&p[u].t)})).filter(x=>x.o).sort((a,b)=>b.t-a.t);
+      }
     }
-    S.names=names;S.owner=owner;S.gifts=gifts;S.gotM=true;if(!snap.metadata.fromCache)S.liveM=true;
+    S.names=names;S.owner=owner;S.gifts=gifts;S.picks=picks;S.gotM=true;if(!snap.metadata.fromCache)S.liveM=true;
     rebuild();refresh();
   },fail);
   refresh();
