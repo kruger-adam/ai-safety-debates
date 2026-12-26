@@ -417,7 +417,7 @@ function syncGift(){
   },()=>{if(g.key!==key)return;g.err='Picks couldn’t be loaded. Reload the page to try again.';paintRegion('#picks');});
   else g.unsub=F.onSnapshot(F.doc(fs,'d',S.me),d=>{
     if(g.key!==key||(!d.exists()&&d.metadata.fromCache))return;
-    g.pick=d.exists()?read(d).o:'';g.ready=true;paintRegion('#gift');
+    g.pick=d.exists()?read(d).o:'';g.ready=true;paintRegion('#gift');paintAdd();
   },()=>{});
 }
 // Repaints the prompt even while its field has focus, then focuses an element.
@@ -505,14 +505,19 @@ function setFormState(){
 }
 // The form stays folded behind one button until someone opens it, so readers go straight to everyone's reasoning.
 function formOpen(){return S.open===S.sel||!!S.f[S.sel];}
+// Reminds people of the donation offer until they've added a position. After that, giftHTML takes over.
+function giftNote(){
+  if(S.gifts>=MAX_GIFTS||(S.me&&(isOwner()||!S.gf.ready||S.gf.pick||(S.people[S.me]&&Object.keys(S.people[S.me].a).length))))return '';
+  return '<p class="gn">Add your reasoning and I’ll donate $20 to an AI safety org you choose.</p>';
+}
 function addHTML(){
   if(S.dbState!=='ok'||!S.got||!S.authReady)return '';
   const q=QI[S.sel],sv=saved();
-  if(!S.me)return '<div class="arow"><button class="btn" type="button" data-signin="1" data-open="1">Add your position</button><span class="small">Sign in with Google to add yours. Reading doesn’t need an account.</span></div>';
+  if(!S.me)return '<div class="arow"><button class="btn" type="button" data-signin="1" data-open="1">Add your position</button><span class="small">Sign in with Google to add yours. Reading doesn’t need an account.</span></div>'+giftNote();
   const label=sv?'Edit your position':'Add your position';
   const cur=sv?`<span>Your position: <b>${q.o[sv.s]}</b></span>`:'';
   const msg=S.addMsg?`<span class="small" role="status">${esc(S.addMsg)}</span>`:'';
-  return `<div class="arow">${cur}<button class="btn${sv?' alt':''}" type="button" id="addpos">${label}</button>${msg}</div>`;
+  return `<div class="arow">${cur}<button class="btn${sv?' alt':''}" type="button" id="addpos">${label}</button>${msg}</div>${giftNote()}`;
 }
 function paintAdd(focus){
   const bar=$('#addbar'),f=$('#you');if(!bar||!f)return;
