@@ -377,7 +377,7 @@ async function delSugg(b){
 }
 
 // ---- Donation picks ----
-// The first 50 people to give reasoning on a question can each name an org for the page owner to donate $20 to.
+// The first 50 people to give reasoning on a question can each name an org for the page owner to donate $50 to.
 // Only they and the owner can read the pick (see firestore.rules); the count is public.
 // The question that qualifies someone: this one if they gave a reason here, otherwise any other.
 function reasonedOn(){
@@ -391,13 +391,13 @@ function giftHTML(){
   if(!canPost()||isOwner()||!g.ready)return '';
   if(g.pick)return g.msg?`<div class="gift"><p role="status">${esc(g.msg)}</p></div>`:'';
   if(S.gifts>=MAX_GIFTS)return g.msg?`<div class="gift"><p role="status">${esc(g.msg)}</p></div>`:'';
-  if(!reasonedOn())return Object.keys(S.people[S.me].a).length?'<div class="gift"><p>Add your main reason to a position, and you can choose an AI safety org for me to donate $20 to.</p></div>':'';
-  if(skipped())return '<button type="button" class="linkbtn" id="gf-open">Choose an AI safety org for my $20 donation</button>';
-  return `<form class="gift" id="gff" novalidate><h3>Where should I donate $20?</h3><p>Thanks for adding your reasoning. Name an AI safety org and I, Adam Kruger, will donate $20 to it. It’s my own money, not my employer’s.</p><label class="fl" for="gf-o">AI safety org</label><input type="text" id="gf-o" data-draft="gift" maxlength="200" autocomplete="off" value="${esc(S.drafts.gift||'')}"><p class="small">Only I will see your choice, and you can’t change it after sending. If I can’t donate to your pick, I’ll ask you for another.</p><div class="act"><button class="btn" type="submit" id="gf-send"${g.busy?' disabled':''}>Send</button><button class="linkbtn" type="button" id="gf-skip">Skip</button>${g.msg?`<span class="small" role="status">${esc(g.msg)}</span>`:''}</div></form>`;
+  if(!reasonedOn())return Object.keys(S.people[S.me].a).length?'<div class="gift"><p>Add your main reason to a position, and you can choose an AI safety org for me to donate $50 to.</p></div>':'';
+  if(skipped())return '<button type="button" class="linkbtn" id="gf-open">Choose an AI safety org for my $50 donation</button>';
+  return `<form class="gift" id="gff" novalidate><h3>Where should I donate $50?</h3><p>Thanks for adding your reasoning. Name an AI safety org and I, Adam Kruger, will donate $50 to it. It’s my own money, not my employer’s.</p><label class="fl" for="gf-o">AI safety org</label><input type="text" id="gf-o" data-draft="gift" maxlength="200" autocomplete="off" value="${esc(S.drafts.gift||'')}"><p class="small">Only I will see your choice, and you can’t change it after sending. If I can’t donate to your pick, I’ll ask you for another.</p><div class="act"><button class="btn" type="submit" id="gf-send"${g.busy?' disabled':''}>Send</button><button class="linkbtn" type="button" id="gf-skip">Skip</button>${g.msg?`<span class="small" role="status">${esc(g.msg)}</span>`:''}</div></form>`;
 }
 function picksHTML(){
   const g=S.gf;if(!isOwner())return '';
-  const h=`<h2 id="pkh">Donation picks (${S.gifts} of ${MAX_GIFTS})</h2><p class="small">Orgs people chose for your $20 donations. Only you can see this list.</p>`;
+  const h=`<h2 id="pkh">Donation picks (${S.gifts} of ${MAX_GIFTS})</h2><p class="small">Orgs people chose for your $50 donations. Only you can see this list.</p>`;
   if(g.err)return h+`<p class="mut">${esc(g.err)}</p>`;
   if(!g.ready)return h+'<p class="mut">Loading picks…</p>';
   return h+(g.all.length?`<ul class="sgl">${g.all.map(m=>`<li><p class="meta"><b>${esc(nm(m.by))}</b><span>${when(m.t)}</span></p><p class="tx">${esc(m.o)}</p>${has(m.q)?`<p class="small">Gave reasoning on <a href="#${m.q}">${QI[m.q].t}</a></p>`:''}</li>`).join('')}</ul>`:'<p class="mut">No picks yet.</p>');
@@ -447,7 +447,7 @@ async function sendGift(){
       catch(e){if(i>=4||e.code!=='permission-denied')throw e;await new Promise(r=>setTimeout(r,200+Math.random()*400));}
     }
     if(g.key!==key)return;
-    if(ok){g.pick=o;S.drafts.gift='';msg=`Thanks! I’ll donate $20 to ${o}.`;}
+    if(ok){g.pick=o;S.drafts.gift='';msg=`Thanks! I’ll donate $50 to ${o}.`;}
     else{S.gifts=MAX_GIFTS;msg=`Sorry, all ${MAX_GIFTS} donations were claimed before yours was sent.`;}
   }catch(e){if(g.key!==key)return;msg=errText(e);}
   g.busy=false;g.msg=msg;paintGift(g.pick?'addpos':'gf-send');
@@ -508,7 +508,7 @@ function formOpen(){return S.open===S.sel||!!S.f[S.sel];}
 // Reminds people of the donation offer until they've added a position. After that, giftHTML takes over.
 function giftNote(){
   if(S.gifts>=MAX_GIFTS||(S.me&&(isOwner()||!S.gf.ready||S.gf.pick||(S.people[S.me]&&Object.keys(S.people[S.me].a).length))))return '';
-  return '<p class="gn">Add your reasoning and I’ll donate $20 to an AI safety org you choose.</p>';
+  return '<p class="gn">Add your reasoning and I’ll donate $50 to an AI safety org you choose.</p>';
 }
 function addHTML(){
   if(S.dbState!=='ok'||!S.got||!S.authReady)return '';
@@ -543,7 +543,7 @@ function status(){
 function refresh(){
   syncSugg();syncAcc();syncGift();
   $('#pickbox').hidden=!isOwner();
-  if(S.gifts>=MAX_GIFTS)$('#giftline').textContent=`All ${MAX_GIFTS} of my $20 donations to AI safety orgs have been claimed. Thank you to everyone who took part!`;
+  if(S.gifts>=MAX_GIFTS)$('#giftline').textContent=`All ${MAX_GIFTS} of my $50 donations to AI safety orgs have been claimed. Thank you to everyone who took part!`;
   paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');paintRegion('#gift');paintRegion('#picks');status();followLink();
 }
 function select(id,scroll){

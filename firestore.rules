@@ -11,7 +11,7 @@ rules_version = '2';
 //                   mod:  author whose reply the page owner is removing
 //   meta/names      { <uid>: display name }
 //   meta/site       { owner: <uid> }   set by hand in the Firebase console
-//   meta/gifts      { n: <count> }     how many people have picked an org for a $20 donation (at most 50)
+//   meta/gifts      { n: <count> }     how many people have picked an org for a $50 donation (at most 50)
 //   d/{uid}         {o, q, t}   the org this person picked, a question they gave reasoning on, and when; only they
 //                   and the page owner can read it
 //   s/{uid}         i: { <id>: {x, w, t} }   questions this person suggested adding; only they and the page owner can read them
