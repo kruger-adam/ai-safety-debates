@@ -7,7 +7,7 @@ Where people in AI safety stand on its open questions, and why. There are 18 que
 ## How it works
 
 - Anyone can read everything without an account.
-- To add a position or reply, people sign in with Google, then choose a display name. Email addresses are never shown.
+- To add a position or reply, people sign in with Google, then choose a display name in a pop-up that opens over the page (their Google name is filled in). If they close it, a “Choose your name” button takes the place of the position and reply controls until they do. Email addresses are never shown.
 - On each question, the form for adding a position stays folded behind an “Add your position” button, so readers go straight to everyone’s reasoning.
 - Each question shows how people split across the five options, with your own position highlighted once you’re signed in, each person’s reasoning and what would change their mind, and replies under each position.
 - Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).

@@ -7,7 +7,7 @@ import {repliesIn,forYou,replyKey as mkey} from './replies.js';
 const CFG=window.SITE_CONFIG||{};
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
 const has=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(QI,id);
-const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},ad:{},reply:null,sug:false,editName:false,acctMsg:'',busy:false,open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''},gifts:0,picks:[],gf:{key:'',unsub:null,ready:false,pick:'',all:[],err:'',busy:false,msg:''}};
+const S={fb:null,dbState:'wait',me:null,authUser:null,authReady:false,owner:null,qdocs:{},names:{},gotQ:false,gotM:false,liveQ:false,liveM:false,people:Object.create(null),msgs:[],got:false,live:false,failed:'',sel:Q[0].id,f:{},drafts:{},reply:null,sug:false,askName:false,acctMsg:'',open:null,addMsg:'',addH:null,wantOpen:null,goto:null,hl:'',acc:{u:null,ready:false,saved:false,all:0,ids:new Set(),off:false,unsub:null},sg:{key:'',unsub:null,mine:[],all:[],got:false,err:'',open:false,want:false,busy:false,msg:''},gifts:0,picks:[],gf:{key:'',unsub:null,ready:false,pick:'',all:[],err:'',busy:false,msg:''}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -275,19 +275,19 @@ function talkHTML(){
   else{
     if(!gen.length)h+='<p class="mut">Nothing here yet.</p>';
     if(S.fb&&S.authReady&&!S.me)h+='<p class="small">Sign in to reply or add to the discussion. <button class="linkbtn" type="button" data-signin="1">Sign in with Google</button></p>';
+    else if(S.me&&S.live)h+=`<p class="small">Choose how your name appears to reply or add to the discussion. ${nameBtn('talk','linkbtn')}</p>`;
   }
   return h;
 }
+// Shown in place of the controls that need a name, to anyone signed in who hasn't chosen one.
+function nameBtn(k,cls='btn'){return `<button class="${cls}" type="button" id="nmb-${k}" data-name="${k}">Choose your name</button>`;}
 function acctHTML(){
   if(S.dbState!=='ok'||!S.authReady)return '';
   const msg=S.acctMsg?`<p class="small" role="status">${esc(S.acctMsg)}</p>`:'';
   if(!S.me)return `<div class="arow"><button class="btn" type="button" id="signin" data-signin="1">Sign in with Google</button><span class="small" style="margin:0">to add your position or reply. Reading doesn’t need an account.</span></div>${msg}`;
   if(!S.live)return '<p class="small">Loading your account…</p>';
   const n=myName();
-  if(!n||S.editName){
-    const v=S.ad['nm-in']!=null?S.ad['nm-in']:(n||(S.authUser&&S.authUser.displayName)||'');
-    return `<label class="fl" for="nm-in">How should your name appear?</label><div class="arow"><input type="text" id="nm-in" maxlength="60" value="${esc(v)}" autocomplete="nickname"><button class="btn" type="button" id="nm-save"${S.busy?' disabled':''}>Save name</button>${n?'<button class="btn alt" type="button" id="nm-cancel">Cancel</button>':''}<button class="linkbtn" type="button" id="signout">Sign out</button></div>${msg}`;
-  }
+  if(!n)return `<div class="arow">${nameBtn('acct')}<button class="linkbtn" type="button" id="signout">Sign out</button></div>${msg}`;
   return `<div class="arow"><span>Signed in as <b>${esc(n)}</b></span><button class="linkbtn" type="button" id="nm-edit">Change name</button><button class="linkbtn" type="button" id="signout">Sign out</button></div>${S.acc.saved?`<label class="ck"><input type="checkbox" id="mailon"${S.acc.off?'':' checked'}> <span>Email me when someone replies to me (once a day at most)</span></label>`:''}${msg}${importHTML()}`;
 }
 function importHTML(){
@@ -513,7 +513,7 @@ function setFormState(){
     else if(S.dbState==='wait'||!S.authReady||(!S.live&&!S.failed))note='Loading…';
     else if(S.failed&&!S.live)note='Positions haven’t loaded, so saving is off for now.';
     else if(!S.me)note='Sign in to add your position. <button class="btn" type="button" data-signin="1">Sign in with Google</button>';
-    else note='Choose how your name appears (at the top of the page) to add your position.';
+    else note='Choose how your name appears to add your position. '+nameBtn('form');
   }
   n.innerHTML=note;n.hidden=ok;
 }
@@ -528,6 +528,7 @@ function addHTML(){
   if(S.dbState!=='ok'||!S.got||!S.authReady)return '';
   const q=QI[S.sel],sv=saved();
   if(!S.me)return '<div class="arow"><button class="btn" type="button" data-signin="1" data-open="1">Add your position</button><span class="small">Sign in with Google to add yours. Reading doesn’t need an account.</span></div>'+giftNote();
+  if(S.live&&!myName())return `<div class="arow">${nameBtn('add')}<span class="small">to add your position.</span></div>`+giftNote();
   const label=sv?'Edit your position':'Add your position';
   const cur=sv?`<span>Your position: <b>${q.o[sv.s]}</b></span>`:'';
   const msg=S.addMsg?`<span class="small" role="status">${esc(S.addMsg)}</span>`:'';
@@ -558,7 +559,7 @@ function refresh(){
   syncSugg();syncAcc();syncGift();
   $('#pickbox').hidden=!isOwner()&&!S.picks.length;
   if(S.gifts>=MAX_GIFTS)$('#giftline').textContent=`All ${MAX_GIFTS} of my $50 donations to AI safety orgs have been claimed. Thank you to everyone who took part!`;
-  paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');paintRegion('#gift');paintRegion('#picks');status();followLink();
+  paintRegion('#acct');paintRegion('#news');paintList();syncForm();paintAdd();paintSpec();paintRegions();paintRegion('#sugg');paintRegion('#gift');paintRegion('#picks');status();followLink();syncName();
 }
 function select(id,scroll){
   if(!has(id)||(id===S.sel&&$('#dq')))return;
@@ -676,17 +677,42 @@ async function post(b){
     paintRegions();
   }catch(e){if(b.isConnected)b.disabled=false;if(cm&&cm.isConnected)cm.textContent=errText(e);}
 }
+// ---- Display name ----
+// A pop-up over the page, so people see it wherever they've scrolled to. It opens by itself after a sign-in with no name yet.
+function openName(from){
+  const d=$('#nmd');if(!S.live||!S.me||d.open)return;
+  const n=myName();
+  d.dataset.from=from||'';
+  $('#nm-in').value=(n||(S.authUser&&S.authUser.displayName)||'').slice(0,60);
+  $('#nm-msg').textContent='';$('#nm-save').disabled=false;
+  $('#nm-cancel').textContent=n?'Cancel':'Not now';
+  d.showModal();$('#nm-in').select();
+}
+function syncName(){
+  if(!S.askName||!S.me||!S.live)return;
+  S.askName=false;
+  if(!myName())openName();
+}
 async function saveName(){
-  const v=(S.ad['nm-in']!=null?S.ad['nm-in']:(myName()||(S.authUser&&S.authUser.displayName)||'')).trim().replace(/\s+/g,' ').slice(0,60);
-  if(!v){S.acctMsg='Enter a name first.';paintAcct('nm-in');return;}
-  if(!S.live||!S.me||S.busy)return;
-  if(v===myName()){S.editName=false;S.acctMsg='';delete S.ad['nm-in'];paintAcct();return;}
-  const {F,fs}=S.fb;
-  S.busy=true;
-  try{await F.setDoc(F.doc(fs,'meta','names'),{[S.me]:v},{merge:true});S.editName=false;S.acctMsg='';delete S.ad['nm-in'];}
-  catch(e){S.acctMsg=errText(e);}
-  S.busy=false;
-  paintAcct();refresh();
+  const d=$('#nmd'),msg=$('#nm-msg'),b=$('#nm-save'),me=S.me,from=d.dataset.from;
+  const v=$('#nm-in').value.trim().replace(/\s+/g,' ').slice(0,60);
+  if(!v){msg.textContent='Enter a name first.';$('#nm-in').focus();return;}
+  if(!S.live||!me||b.disabled)return;
+  if(v!==myName()){
+    const {F,fs}=S.fb;
+    b.disabled=true;msg.textContent='Saving…';
+    try{await F.setDoc(F.doc(fs,'meta','names'),{[me]:v},{merge:true});}
+    catch(e){if(S.me===me){msg.textContent=errText(e);b.disabled=false;}return;}
+    b.disabled=false;
+    if(S.me!==me)return;
+  }
+  if(!d.open)return;
+  d.close();refresh();
+  // Put people back at what they were about to do.
+  if(from==='add')openForm();
+  else if(from==='talk'){const t=document.getElementById('t-'+safe('g:'+S.sel));if(t)t.focus();}
+  else if(from==='acct'||from==='edit'){const t=$('#nm-edit');if(t)t.focus({preventScroll:true});}
+  else if(formOpen()){const t=document.querySelector('#you input[name=st]:checked')||$('#st0');if(t)t.focus();}
 }
 async function doImport(){
   let j;
@@ -708,7 +734,7 @@ async function doImport(){
 async function signIn(){
   if(!S.fb||S.me)return;
   const {A,auth}=S.fb;
-  S.acctMsg='';
+  S.acctMsg='';S.askName=true;
   const provider=new A.GoogleAuthProvider();
   provider.setCustomParameters({prompt:'select_account'});
   try{await A.signInWithPopup(auth,provider);}
@@ -742,10 +768,10 @@ document.addEventListener('click',e=>{
   else if(t.id==='gf-open'){setSkip(false);paintGift('gf-o');}
   else if(t.id==='addpos')openForm();
   else if(t.id==='fclose')closeForm();
-  else if(t.id==='signout')signOutNow();
-  else if(t.id==='nm-save')saveName();
-  else if(t.id==='nm-edit'){S.editName=true;S.acctMsg='';delete S.ad['nm-in'];paintAcct('nm-in');}
-  else if(t.id==='nm-cancel'){S.editName=false;S.acctMsg='';delete S.ad['nm-in'];paintAcct();}
+  else if(t.id==='signout'||d.signout)signOutNow();
+  else if(d.name)openName(d.name);
+  else if(t.id==='nm-edit')openName('edit');
+  else if(t.id==='nm-cancel')$('#nmd').close();
   else if(t.id==='imp-go')doImport();
   else if(d.go!=null)jump('p-'+safe(d.go));
   else if(d.jump)jump(d.jump);
@@ -758,11 +784,9 @@ document.addEventListener('click',e=>{
   else if(d.hdel)delChange(t);
   else if(t.id==='clr')clearPos(t);
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='nm-in'){e.preventDefault();saveName();}});
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset&&t.dataset.draft!=null)S.drafts[t.dataset.draft]=t.value;
-  else if(t.id==='nm-in')S.ad['nm-in']=t.value;
   else if(t.closest&&t.closest('#you'))S.f[S.sel]=readForm();
 });
 document.addEventListener('change',e=>{
@@ -772,6 +796,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('submit',e=>{
   if(e.target.id==='you'){e.preventDefault();savePos();}
+  else if(e.target.id==='nmf'){e.preventDefault();saveName();}
   else if(e.target.id==='sgf'){e.preventDefault();sendSugg();}
   else if(e.target.id==='gff'){e.preventDefault();sendGift();}
 });
@@ -793,7 +818,7 @@ async function connect(){
   S.fb={A,F,auth,fs};S.dbState='ok';
   A.onAuthStateChanged(auth,u=>{
     const id=u?u.uid:null;
-    if(id!==S.me){S.me=id;S.editName=false;S.reply=null;S.f={};S.acctMsg='';S.ad={};S.open=id&&S.wantOpen===S.sel?S.sel:null;S.addMsg='';S.sg.open=!!(id&&S.sg.want);S.sg.msg='';S.drafts['sg:x']='';S.drafts['sg:w']='';}
+    if(id!==S.me){S.me=id;if($('#nmd').open)$('#nmd').close();S.reply=null;S.f={};S.acctMsg='';S.open=id&&S.wantOpen===S.sel?S.sel:null;S.addMsg='';S.sg.open=!!(id&&S.sg.want);S.sg.msg='';S.drafts['sg:x']='';S.drafts['sg:w']='';}
     if(id){S.wantOpen=null;S.sg.want=false;}
     S.authUser=u;S.authReady=true;refresh();fillForm();
   });

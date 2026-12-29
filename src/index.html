@@ -36,7 +36,12 @@ h1{font-size:clamp(28px,3vw,38px);line-height:1.08;font-weight:800;margin:0 0 12
 #status{margin:10px 0 0;font-size:14px;color:var(--mut);min-height:1.55em}
 .acct{margin-top:14px;max-width:62ch}
 .arow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-.acct .fl{margin-top:0}
+.nmd{width:min(460px,calc(100vw - 32px));border:2px solid var(--ln);background:var(--bg);color:var(--ink);padding:clamp(18px,4vw,28px)}
+.nmd::backdrop{background:rgba(4,20,13,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.nmd h2{font-size:22px;font-weight:800;line-height:1.15;margin:0 0 6px}
+.nmd input{width:100%}
+#nm-msg{margin:6px 0 0;min-height:1.55em}
+.nmd .act{margin-top:6px}
 .imp{margin-top:12px;border:2px solid var(--ln);padding:10px 14px;background:var(--soft)}
 .imp summary{font-weight:700;cursor:pointer;min-height:32px}
 input[type=text],input[type=email]{font:inherit;font-size:16px;padding:9px 12px;min-height:44px;border:1.5px solid var(--ln);border-radius:0;background:var(--bg);color:var(--ink);flex:1 1 220px}
@@ -189,6 +194,13 @@ select{display:block;width:100%;font:inherit;font-size:16px;min-height:44px;padd
 <section class="sugg" aria-labelledby="sgh"><div id="sugg"></div></section>
 <section class="sugg" id="pickbox" aria-labelledby="pkh" hidden><div id="picks"></div></section>
 <footer class="foot"><p>Display names, positions, changes of view, replies and donation choices are public. Suggested questions are seen only by Adam Kruger, who runs this site. Sign-in is with Google, and email addresses are never shown. If someone replies to you, you’ll get at most one email a day about it, and you can turn that off. You can change or remove your own posts and suggestions at any time.</p></footer>
+<dialog class="nmd" id="nmd" aria-labelledby="nmh" aria-describedby="nmp"><form id="nmf" novalidate>
+<h2 id="nmh">How should your name appear?</h2>
+<p class="small" id="nmp">It’s shown publicly next to your positions and replies. You need one to take part, and you can change it later.</p>
+<input type="text" id="nm-in" maxlength="60" aria-labelledby="nmh" autocomplete="nickname" autofocus>
+<p class="small" id="nm-msg" role="status"></p>
+<div class="act"><button class="btn" type="submit" id="nm-save">Save name</button><button class="btn alt" type="button" id="nm-cancel">Not now</button><button class="linkbtn" type="button" id="signout-nm" data-signout="1">Sign out</button></div>
+</form></dialog>
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body>
