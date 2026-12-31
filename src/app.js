@@ -240,6 +240,7 @@ function paintSpec(){
 // ---- Public figures ----
 // From figures.js, not the database: these people didn't post here. They sit under their own label in each column, dashed.
 // They count towards the totals; the lighter part of each bar is theirs.
+const INFERRED=new Set(Object.values(FIGURES).flat().map(f=>f.p)).size;
 function figs(id){return FIGURES[id]||[];}
 function figDate(d){const [y,m]=d.split('-');return m?new Date(+y,m-1,1).toLocaleDateString(undefined,{month:'short',year:'numeric'}):y;}
 function figCard(f,q){
@@ -597,8 +598,9 @@ function status(){
   else if(!S.got)t=S.failed||'Loading positions…';
   else{
     const n=Object.keys(S.people).filter(u=>Object.keys(S.people[u].a).length).length;
-    t=n?`${n} ${n===1?'person has':'people have'} added positions so far.`:'No positions yet.';
+    t=n?`${n} ${n===1?'person has':'people have'} added positions so far.`:'No one has added a position yet.';
     if(S.me){const k=Q.filter(q=>stance(S.me,q.id)!=null).length;t+=` You’ve added yours on ${k} of ${Q.length} questions.`;}
+    if(INFERRED)t+=` Positions for ${INFERRED}${n?' others':' people'} have been inferred based on their public statements.`;
     if(S.failed)t+=' '+S.failed;
   }
   $('#status').textContent=t;
