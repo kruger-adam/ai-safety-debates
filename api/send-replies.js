@@ -2,7 +2,7 @@
 // answered or been emailed about, unless they've turned emails off.
 import { Q } from '../src/questions.js';
 import { forYou, repliesIn } from '../src/replies.js';
-import { SITE, addresses, buildEmail, firebase, same } from '../lib/email.js';
+import { SITE, addresses, buildEmail, firebase, same, send } from '../lib/email.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const STOP_AFTER = 45 * 1000; // leave time to finish before Vercel's limit; anyone left over is emailed the next day
@@ -88,20 +88,4 @@ async function run({ key, from }) {
     await new Promise((r) => setTimeout(r, GAP));
   }
   return { sent, failed, left };
-}
-
-async function send(key, mail, id) {
-  try {
-    const res = await fetch(process.env.RESEND_URL || 'https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': id },
-      body: JSON.stringify(mail),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (res.ok) return '';
-    const e = await res.json().catch(() => ({}));
-    return `Resend said ${res.status} ${e.name || ''}`.trim();
-  } catch (e) {
-    return `couldn't reach Resend (${e.name})`;
-  }
 }

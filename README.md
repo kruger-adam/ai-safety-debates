@@ -10,6 +10,8 @@ Where people in AI safety stand on its open questions, and why. There are 18 que
 - To add a position or reply, people sign in with Google, then choose a display name in a pop-up that opens over the page (their Google name is filled in). If they close it, a “Choose your name” button takes the place of the position and reply controls until they do. Email addresses are never shown.
 - On each question, the form for adding a position stays folded behind an “Add your position” button, so readers go straight to everyone’s reasoning.
 - Each question shows how people split across the five options, with your own position highlighted once you’re signed in, each person’s reasoning and what would change their mind, and replies under each position.
+- Public figures who haven’t posted here are placed too, from something they said elsewhere. They sit in dashed outlines under an “Inferred” label in each column, and selecting a name shows the exact quote, its source and date. They count towards the totals, as the lighter part of each bar, and the question list says how many are inferred. The page owner approved each one.
+- Under those names, “Confirm or correct it” opens a short form, with no account needed, for the person to say it’s right or wrong, or for anyone to report a mistake. It’s emailed to the page owner. Anyone who says it’s about them has to give an email address, so the owner can check.
 - Each position shows when it was posted, and when it was last edited if that was on a later day (“Posted Dec 14 · edited Dec 20”).
 - When someone changes their stance, the old one stays under their position with both dates (“Somewhat disagree (Dec 14) → Somewhat agree (Dec 20)”). They can say what changed their mind and credit a reply, and can remove an entry later. Edits that keep the same stance aren’t listed, and neither are changes made before this was added.
 - Instead of saying what would change their mind, people can tick “I’m not sure what would change my mind, but I’m open to hearing arguments.” Others can then suggest what might change that person’s mind.
@@ -26,7 +28,7 @@ Where people in AI safety stand on its open questions, and why. There are 18 que
 - **Page:** static HTML and JavaScript (`src/`), no framework
 - **Database and sign-in:** Firebase (Firestore and Google sign-in), on the free Spark plan
 - **Hosting:** Vercel, deployed automatically from `main`. The main page at the old address, `ai-safety-debates.vercel.app`, redirects to `aisafetydebates.org` (`redirects` in `vercel.json`). Its other paths still work, so unsubscribe links in emails already sent don’t break
-- **Emails:** two Vercel functions (`api/`), one run daily by Vercel’s scheduler, sending through [Resend](https://resend.com)
+- **Emails:** three Vercel functions (`api/`): the daily reply emails run by Vercel’s scheduler, the unsubscribe link, and the “Confirm or correct it” form. They send through [Resend](https://resend.com)
 
 Each question is one Firestore document, so a visit costs about 20 reads however many people take part. The free plan allows 50,000 reads a day.
 
@@ -36,6 +38,7 @@ Each question is one Firestore document, so a visit costs about 20 reads however
 - The page holds only Firebase’s web app settings, which every Firebase site sends to the browser. They aren’t secret: the rules are what protect the data. The build stops if it’s given a service account or private key.
 - What someone has read and their email setting (`u/`) are readable only by them. The email job’s own records (`mail/`) can’t be read or changed from the site.
 - The email job uses a service account key, which bypasses `firestore.rules`. It’s limited to the database and to reading sign-in accounts, and lives only in Vercel’s environment variables. Email addresses are looked up when sending, never stored in the database or logged.
+- The “Confirm or correct it” form (`api/correction.js`) is open to anyone, so it checks everything it’s sent, accepts only people and questions in `src/figures.js`, and sends at most 40 emails a day. What people write goes only into the email to the page owner; the database keeps just the day’s count.
 - Sign-in is Google’s. The site never sees passwords.
 - The Firebase browser code is served from this site, not Google’s CDN. `vercel.json` sets a strict Content-Security-Policy: only the site’s own scripts and Google’s sign-in helper can run. Firebase’s sign-in pages under `/__/auth/` are the one exception.
 
@@ -71,7 +74,7 @@ For another domain, change it in `vercel.json` and `build.mjs` too.
 
 ### Reply emails
 
-Until all four variables below are set, the daily job does nothing.
+Until all four variables below are set, the daily job does nothing. The “Confirm or correct it” form uses the first three, and sends to the address the page owner signs in with.
 
 1. **Domain and Resend.** Add a domain you own at [resend.com](https://resend.com), add the DNS records it shows, and wait for it to say verified. Create an API key with **Sending access** only.
 2. **Service account.** In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts), pick the Firebase project and create a service account with two roles: **Cloud Datastore User** and **Firebase Authentication Viewer**. Under its **Keys** tab, add a **JSON** key. Don’t use the Firebase Admin SDK key: it can do far more.
@@ -100,6 +103,10 @@ Signing in locally needs `localhost` in Firebase’s authorized domains (it’s 
 
 To work without touching the real project, use the [Firebase emulators](https://firebase.google.com/docs/emulator-suite) (they need Java): run `npx firebase-tools emulators:start --project demo-test` in one terminal and `FIREBASE_EMULATORS=1 npm run dev` in another. The page then reads and writes only the local emulators, using the rules in `firestore.rules`.
 
+## Changing the public figures
+
+They’re in `src/figures.js`, under each question’s `id`, not in the database. To add one, copy an existing entry: the quote must match the source word for word, and `s` is the option’s position from 0 (“Strongly disagree”) to 4 (“Strongly agree”). If someone listed there posts on the same question themselves, check it’s really them and then delete their entry, or they’ll be counted twice.
+
 ## Changing the questions
 
-The questions are the `Q` list in `src/questions.js`. Don’t change an existing question’s `id`: answers are stored against it, so they would disappear from the page. Every question uses the same five options, from “Strongly disagree” to “Strongly agree” (`A5`). Answers are stored as the option’s position, first to fifth, not its wording, so relabeling an option or rewording a question changes what everyone’s existing answer says. A new question’s `id` must use only lowercase letters, numbers and hyphens (the rules check this).
+The questions are the `Q` list in `src/questions.js`. Don’t change an existing question’s `id`: answers are stored against it, so they would disappear from the page. Every question uses the same five options, from “Strongly disagree” to “Strongly agree” (`A5`). Answers are stored as the option’s position, first to fifth, not its wording, so relabeling an option or rewording a question changes what everyone’s existing answer says, including the public figures’. A new question’s `id` must use only lowercase letters, numbers and hyphens (the rules check this).

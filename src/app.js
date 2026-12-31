@@ -3,6 +3,7 @@
 // config.js (written by build.mjs) holds the Firebase web settings. They are public by design:
 // firestore.rules controls who can change what.
 import {Q} from './questions.js';
+import {FIGURES} from './figures.js';
 import {repliesIn,forYou,replyKey as mkey} from './replies.js';
 const CFG=window.SITE_CONFIG||{};
 const QI=Object.fromEntries(Q.map(q=>[q.id,q]));
@@ -172,18 +173,19 @@ function paintList(){
     const ys=stance(S.me,q.id);
     const c=[0,0,0,0,0];let tot=0;
     for(const u of Object.keys(S.people)){const a=S.people[u].a[q.id];if(a){c[a.s]++;tot++;}}
-    const mx=Math.max(1,...c),nr=S.msgs.filter(m=>m.q===q.id).length;
+    const fg=figs(q.id),nf=fg.length,all=c.slice();for(const f of fg)all[f.s]++;tot+=nf;
+    const mx=Math.max(1,...all),nr=S.msgs.filter(m=>m.q===q.id).length;
     let rm=S.dbState==='wait'&&!S.failed?'Loading…':'';
     if(S.got){
       const parts=[];
       if(ys!=null)parts.push('You: '+q.o[ys]);
-      parts.push(tot?`${tot} ${tot===1?'position':'positions'}`:'No positions yet');
+      parts.push(tot?`${tot} ${tot===1?'position':'positions'}${nf?` (${nf} inferred)`:''}`:'No positions yet');
       if(nr)parts.push(`${nr} ${nr===1?'reply':'replies'}`);
       rm=parts.join(' · ');
     }
     const nn=nw.filter(m=>m.q===q.id).length;if(nn)rm+=` <span class="new">${nn} new</span>`;
     const on=q.id===S.sel;
-    h+=`<li><a class="row${on?' on':''}" id="r-${q.id}" href="#${q.id}"${on?' aria-current="true"':''}><span class="rt">${q.t}</span><span class="rm">${rm}</span><span class="hist" aria-hidden="true">${c.map((n,i)=>`<i${i===ys?' class="m"':''}><b style="height:${n?Math.max(14,Math.round(n/mx*100)):0}%"></b></i>`).join('')}</span></a></li>`;
+    h+=`<li><a class="row${on?' on':''}" id="r-${q.id}" href="#${q.id}"${on?' aria-current="true"':''}><span class="rt">${q.t}</span><span class="rm">${rm}</span><span class="hist" aria-hidden="true">${all.map((n,i)=>`<i${i===ys?' class="m"':''}><b style="--p:${n?Math.round(c[i]/n*100):0}%;height:${n?Math.max(14,Math.round(n/mx*100)):0}%"></b></i>`).join('')}</span></a></li>`;
   }
   const ns=isOwner()&&S.sg.got?S.sg.all.length:0;
   const cta=isOwner()?`<button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggested questions${S.sg.got?` (${ns})`:''}</button>`:`Missing a question? <button type="button" class="linkbtn" id="sg-cta" data-sgopen="1">Suggest one</button>`;
@@ -201,6 +203,7 @@ ${q.n?`<p class="ctx">${q.n}${q.l?` <a href="${q.l[1]}" target="_blank" rel="noo
 ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <h3 class="sh">Where people stand</h3>
 <div class="spec" id="spec"></div>
+<div id="figs" class="figs"></div>
 <div class="addbar" id="addbar" hidden></div>
 <div id="gift"></div>
 <form class="you" id="you" novalidate hidden>
@@ -220,7 +223,7 @@ ${q.r?`<p class="ctx">Related: <a href="#${q.r}">${QI[q.r].t}</a></p>`:''}
 <p class="small" id="fnote" hidden></p>
 </form>
 <section id="talk" aria-label="Discussion"></section></div>`;
-  S.addH=null;fillForm();paintSpec();paintRegions();paintAdd();paintRegion('#gift');
+  S.addH=null;S.fig=null;S.fx=null;delete S.drafts['fx:x'];fillForm();paintSpec();paintFigs();paintRegions();paintAdd();paintRegion('#gift');
 }
 
 function paintSpec(){
@@ -229,8 +232,53 @@ function paintSpec(){
   const q=QI[S.sel],ys=stance(S.me,q.id),g=[[],[],[],[],[]];
   for(const u of Object.keys(S.people)){const a=S.people[u].a[q.id];if(a)g[a.s].push(u);}
   if(ys!=null)g[ys].sort((a,b)=>(b===S.me)-(a===S.me));
-  const cnt=g.map(x=>x.length),mx=Math.max(1,...cnt);
-  el.innerHTML=q.o.map((o,i)=>`<div class="col${i===ys?' m':''}"><h4>${o}</h4><div class="n">${cnt[i]}</div><div class="bar" style="width:${Math.round(cnt[i]/mx*100)}%"></div><div class="chips">${g[i].slice(0,8).map(u=>`<button type="button" class="chip" id="ch-${safe(u)}" data-go="${esc(u)}">${esc(nm(u))}</button>`).join('')}${g[i].length>8?`<span class="more">+${g[i].length-8} more</span>`:''}</div></div>`).join('');
+  const fg=figs(q.id),cnt=g.map((x,i)=>x.length+fg.filter(f=>f.s===i).length),mx=Math.max(1,...cnt);
+  el.innerHTML=q.o.map((o,i)=>`<div class="col${i===ys?' m':''}"><h4>${o}</h4><div class="n">${cnt[i]}</div><div class="bar" style="--p:${cnt[i]?Math.round(g[i].length/cnt[i]*100):0}%;width:${Math.round(cnt[i]/mx*100)}%"></div><div class="chips">${g[i].slice(0,8).map(u=>`<button type="button" class="chip" id="ch-${safe(u)}" data-go="${esc(u)}">${esc(nm(u))}</button>`).join('')}${g[i].length>8?`<span class="more">+${g[i].length-8} more</span>`:''}</div>${figCol(q,i)}</div>`).join('');
+  if(aid){const n=document.getElementById(aid);if(n)n.focus({preventScroll:true});}
+}
+
+// ---- Public figures ----
+// From figures.js, not the database: these people didn't post here. They sit under their own label in each column, dashed.
+// They count towards the totals; the lighter part of each bar is theirs.
+function figs(id){return FIGURES[id]||[];}
+function figDate(d){const [y,m]=d.split('-');return m?new Date(+y,m-1,1).toLocaleDateString(undefined,{month:'short',year:'numeric'}):y;}
+function figCard(f,q){
+  return `<article class="card fig"><div class="who"><b>${esc(f.p)}</b><span class="pill">${q.o[f.s]}</span><span class="dist">Inferred from a public statement</span></div><blockquote>“${esc(f.x)}”</blockquote><p class="small"><a href="${esc(f.u)}" target="_blank" rel="noopener">View source</a> ${esc(f.o)}, ${figDate(f.d)}</p>${f.n?`<p class="small">${esc(f.n)}</p>`:''}</article>`;
+}
+function figCol(q,i){
+  const v=figs(q.id);if(!v.some(f=>f.s===i))return '';
+  return `<div class="inf"><p>Inferred</p><div class="chips">${v.map((f,j)=>f.s===i?`<button type="button" class="chip" id="fg-${j}" data-fig="${j}" aria-expanded="${S.fig==='all'||S.fig===j}">${esc(f.p)}</button>`:'').join('')}</div></div>`;
+}
+const FIX=['This is me, and it’s right','This is me, but it’s wrong','I’m someone else, and something’s wrong'];
+function fixHTML(v){
+  const f=S.fx,k=f.k;
+  if(f.done)return `<p class="you" role="status" tabindex="-1" id="fx-ok">Thanks. Adam will take a look.${f.k<2?' You can also sign in and add your own position and reasoning.':''}</p>`;
+  return `<form class="you" id="fxf" novalidate><h3>Confirm or correct a position</h3><p class="small">No account needed. Only Adam Kruger, who runs this site, will see this.</p><label class="fl" for="fx-p">Whose position?</label><select id="fx-p">${v.map((g,n)=>`<option value="${n}"${f.p===n?' selected':''}>${esc(g.p)}: ${QI[S.sel].o[g.s]}</option>`).join('')}</select><fieldset class="fxk"><legend class="fl">Which is it?</legend>${FIX.map((t,n)=>`<label class="ck"><input type="radio" name="fxk" id="fx-k${n}" value="${n}"${k===n?' checked':''}> <span>${t}</span></label>`).join('')}</fieldset>${k==null?'':`<label class="fl" for="fx-x">${k?'What should change?':'Anything to add? (optional)'}</label><textarea id="fx-x" data-draft="fx:x" rows="3" maxlength="1000">${esc(S.drafts['fx:x']||'')}</textarea><label class="fl" for="fx-e">${k<2?'Your email':'Your email, if you’d like a reply (optional)'}</label><input type="email" id="fx-e" data-draft="fx:e" maxlength="200" autocomplete="email" value="${esc(S.drafts['fx:e']||'')}">${k<2?'<p class="small" style="margin:6px 0 0">So I can check it’s really you before changing anything. It won’t be shown on the site.</p>':''}`}<input type="text" id="fx-h" hidden tabindex="-1" autocomplete="off" aria-hidden="true"><div class="act"><button class="btn" type="submit" id="fx-send"${f.busy?' disabled':''}>${f.busy?'Sending…':'Send'}</button><button class="linkbtn" type="button" id="fx-cancel" data-fix="0">Cancel</button><span class="small" role="status" id="fx-msg" style="margin:0">${esc(f.msg||'')}</span></div></form>`;
+}
+async function sendFix(){
+  const f=S.fx,k=f.k,no=(t,id)=>{$('#fx-msg').textContent=t;$(id).focus();};
+  if(f.busy)return;
+  if(k==null)return no('Choose which it is first.','#fx-k0');
+  const x=$('#fx-x').value.trim(),e=$('#fx-e').value.trim();
+  if(k&&!x)return no('Add what should change first.','#fx-x');
+  if(e?!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e):k<2)return no(e?'That email doesn’t look right.':'Add your email first.','#fx-e');
+  const body=JSON.stringify({q:S.sel,p:figs(S.sel)[f.p].p,k,x,e,h:$('#fx-h').value});
+  f.busy=true;f.msg='';paintFigs();
+  let ok=false;
+  try{ok=(await fetch('/api/correction',{method:'POST',headers:{'Content-Type':'application/json'},body})).ok;}catch(_){}
+  f.busy=false;
+  if(S.fx!==f)return;// they moved to another question or closed the form
+  if(ok){delete S.drafts['fx:x'];f.done=true;}else f.msg='That didn’t send. Please try again in a few minutes.';
+  paintFigs();$(ok?'#fx-ok':'#fx-send').focus();
+}
+function paintFigs(){
+  const el=$('#figs');if(!el)return;
+  const q=QI[S.sel],v=figs(q.id);
+  el.hidden=!v.length;if(!v.length){el.innerHTML='';return;}
+  const ae=document.activeElement,aid=ae&&el.contains(ae)?ae.id:'',all=S.fig==='all',one=v[S.fig];
+  el.innerHTML=`<p class="small"><span class="key">Dashed</span> names: their positions were inferred from their linked public statements. They’re the lighter part of each bar. Select a name to see the quote and source.</p>
+<div id="fgc" aria-live="polite">${all?v.map(f=>figCard(f,q)).join(''):one?figCard(one,q):''}</div>
+<div class="arow"><button type="button" class="linkbtn" id="fg-all" data-fig="all">${all?'Hide quotes':v.length===1?'Show the quote':`Show all ${v.length} quotes`}</button><span class="small" style="margin:0">Is this you, or is something wrong? <button type="button" class="linkbtn sm" id="fg-fix" data-fix="1" aria-expanded="${!!S.fx}">Confirm or correct it</button></span></div>${S.fx?fixHTML(v):''}`;
   if(aid){const n=document.getElementById(aid);if(n)n.focus({preventScroll:true});}
 }
 
@@ -773,6 +821,10 @@ document.addEventListener('click',e=>{
   else if(t.id==='nm-edit')openName('edit');
   else if(t.id==='nm-cancel')$('#nmd').close();
   else if(t.id==='imp-go')doImport();
+  else if(d.fix!=null){
+    const open=d.fix==='1'&&!(S.fx&&!S.fx.done);S.fx=open?{p:typeof S.fig==='number'?S.fig:0,k:null}:null;paintFigs();$(open?'#fx-p':'#fg-fix').focus();
+  }
+  else if(d.fig!=null){const k=d.fig==='all'?'all':+d.fig;S.fig=S.fig===k?null:k;paintSpec();paintFigs();}
   else if(d.go!=null)jump('p-'+safe(d.go));
   else if(d.jump)jump(d.jump);
   else if(d.news){const m=S.msgs.find(x=>x.id===d.news&&x.by===d.by);if(m)openReply(m);}
@@ -798,8 +850,10 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='you'){e.preventDefault();savePos();}
   else if(e.target.id==='nmf'){e.preventDefault();saveName();}
   else if(e.target.id==='sgf'){e.preventDefault();sendSugg();}
+  else if(e.target.id==='fxf'){e.preventDefault();sendFix();}
   else if(e.target.id==='gff'){e.preventDefault();sendGift();}
 });
+document.addEventListener('change',e=>{if(!S.fx||S.fx.done)return;if(e.target.id==='fx-p')S.fx.p=+e.target.value;else if(e.target.name==='fxk'){S.fx.k=+e.target.value;paintFigs();}});
 addEventListener('hashchange',()=>{select(readHash(),true);followLink();});
 
 async function connect(){
